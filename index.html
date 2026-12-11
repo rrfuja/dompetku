@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#e8639b">
+<title>Dompetku</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1 id="judul">Dompetku</h1></header>
+<main>
+  <section id="chat"><div id="pesan"></div></section>
+  <section id="saldo" hidden></section>
+  <section id="atur" hidden></section>
+</main>
+<form id="kirim">
+  <textarea id="teks" rows="1" placeholder="25rb kopi gopay"></textarea>
+  <button>Kirim</button>
+</form>
+<nav>
+  <button data-tab="chat" class="aktif">💬 Chat</button>
+  <button data-tab="saldo">👛 Saldo</button>
+  <button data-tab="atur">⚙️ Atur</button>
+</nav>
+<dialog id="dlg"></dialog>
+<script src="parser.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
