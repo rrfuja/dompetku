@@ -5,7 +5,7 @@ const BAWAAN_KATEGORI = Object.entries(KATEGORI).flatMap(([jenis, isi]) => Objec
   ({ id: `k-${jenis}-${i}`, jenis, nama, kata: kata.split(' ').filter(Boolean).join(', '), ikon: IKON_KATEGORI[jenis][i], ubah: 0 })));
 const BAWAAN_GRUP = [['Harian','🏦'], ['E-wallet','📲'], ['Tabungan','🐷'], ['Titipan','🤝'], ['Utang/Piutang','📌']]
   .map(([nama, ikon], i) => ({ id: 'g' + i, nama, ikon, ubah: 0 }));
-const TEMA = { pink: ['Pink', '#e8639b'], ungu: ['Ungu', '#8b6fd6'], biru: ['Biru', '#3d86c6'], hijau: ['Hijau', '#2f9e7a'], gelap: ['Gelap', '#2b2430'] };
+const TEMA = { pink: ['Pink', '#c96d88'], ungu: ['Ungu', '#8b6fd6'], biru: ['Biru', '#3d86c6'], hijau: ['Hijau', '#2f9e7a'], gelap: ['Gelap', '#2b2430'] };
 const PILIHAN_IKON = '💵 🏦 💳 📲 🐷 🤝 📌 🪙 💰 🍹 🍜 ☕ 🚗 🛵 ⛽ 🐱 📱 💬 🏠 💡 👕 💄 📅 🧾 📚 🏥 💊 🎓 🎁 🎬 🎮 ✈️ 🛒 📈 🕌 🌙 👨‍👩‍👧 🔁 ⭐ 🌸'.split(' ');
 
 const kosong = { akun: [], trx: [], kategori: [], grup: [], setelan: {}, ingatan: {} };
@@ -19,14 +19,21 @@ const el = (tag, attr = {}, ...isi) => {
   e.append(...isi.filter(i => i !== null && i !== undefined && i !== false));
   return e;
 };
-const rp = n => (n < 0 ? '-' : '') + 'Rp' + Math.abs(n).toLocaleString('id-ID');
+// Sen ditampilkan 2 angka, hanya kalau ada
+const rp = n => {
+  const v = duaDesimal(n), sen = Number.isInteger(v) ? 0 : 2;
+  return (v < 0 ? '-' : '') + 'Rp' + Math.abs(v).toLocaleString('id-ID', { minimumFractionDigits: sen, maximumFractionDigits: sen });
+};
+const teksAngka = n => String(n ?? '').replace('.', ',');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const akunAktif = () => data.akun.filter(a => !a.hapus);
+// Urutan buatanmu; yang belum pernah diatur tetap di belakang sesuai urutan masuk
+const berurut = daftar => daftar.filter(x => !x.hapus).sort((a, b) => (a.urut ?? 1e9) - (b.urut ?? 1e9));
+const akunAktif = () => berurut(data.akun);
 const namaAkun = id => data.akun.find(a => a.id === id)?.nama || '?';
-const saldo = a => data.trx.filter(t => !t.hapus).reduce((s, t) =>
-  s + (t.ke === a.id ? t.nominal : 0) - (t.dari === a.id ? t.nominal : 0), a.awal || 0);
+const saldo = a => duaDesimal(data.trx.filter(t => !t.hapus).reduce((s, t) =>
+  s + (t.ke === a.id ? t.nominal : 0) - (t.dari === a.id ? t.nominal : 0), a.awal || 0));
 
-const grupAktif = () => data.grup.filter(g => !g.hapus);
+const grupAktif = () => berurut(data.grup);
 const katAktif = jenis => data.kategori.filter(k => k.jenis === jenis && !k.hapus);
 const katTampil = jenis => katAktif(jenis).filter(k => !k.sembunyi);
 const peta = () => Object.fromEntries(Object.keys(KATEGORI).map(j => [j, Object.fromEntries(katTampil(j).map(k => [k.nama, k.kata || '']))]));
@@ -118,7 +125,7 @@ $('#kirim').onsubmit = e => {
   e.preventDefault();
   const teks = $('#teks').value.trim();
   if (!teks) return;
-  if (!akunAktif().length) return alert('Tambahkan akun dulu di Atur > Akun & pos, atau muat file akun di Atur > Data & backup.');
+  if (!akunAktif().length) return alert('Tambahkan akun dulu di Pengaturan > Akun & pos, atau muat file akun di Pengaturan > Data & backup.');
   balon('saya', teks);
   for (const baris of teks.split('\n').filter(x => x.trim())) {
     const t = baca(baris, akunAktif(), data.ingatan, new Date(), peta());
@@ -154,7 +161,7 @@ function ubahTrx(t, b) {
   const akun = data.akun.filter(a => !a.hapus || a.id === t.dari || a.id === t.ke).map(a => [a.id, `${ikonAkun(a)} ${a.nama}`]);
   const opsiKat = (jenis, pilih) => [...new Set([...katTampil(jenis).map(k => k.nama), ...(pilih ? [pilih] : [])])]
     .map(n => [n, `${ikonKat(jenis, n)} ${n}`]);
-  const [ln, n] = isian('Nominal', t.nominal); n.inputMode = 'numeric';
+  const [ln, n] = isian('Nominal', teksAngka(t.nominal)); n.inputMode = 'decimal';
   const [lj, j] = isian('Jenis', t.jenis, [['keluar', 'Pengeluaran'], ['masuk', 'Pemasukan'], ['transfer', 'Transfer']]);
   const [ld, d] = isian('Dari akun', t.dari || akun[0][0], akun);
   const [lk, k] = isian('Ke akun', t.ke || akun[0][0], akun);
@@ -172,7 +179,7 @@ function ubahTrx(t, b) {
   };
   sesuaikan();
   dialog([ln, lj, ld, lk, lg, lsub, saran, lt, lc], () => {
-    const nominal = Number(n.value.replace(/\D/g, ''));
+    const nominal = Math.abs(keAngka(n.value));
     if (!nominal || !tg.value) return alert('Nominal dan tanggal wajib diisi'), false;
     if (j.value === 'transfer' && d.value === k.value) return alert('Akun asal dan tujuan harus beda'), false;
     Object.assign(t, { nominal, jenis: j.value, dari: j.value === 'masuk' ? null : d.value,
@@ -188,6 +195,7 @@ const induk = a => akunAktif().find(x => x.id === a.induk && x !== a);
 const subDari = a => akunAktif().filter(x => x !== a && induk(x) === a);
 function segarkan() {
   pakaiTema();
+  if (!$('#beranda').hidden) gambarBeranda();
   if (!$('#saldo').hidden) gambarSaldo();
   if (!$('#atur').hidden) gambarAtur();
 }
@@ -201,7 +209,7 @@ const kembar = (daftar, nama, diri) => daftar.some(x => x !== diri && x.nama.toL
 function ubahAkun(a) {
   const [ln, n] = isian('Nama akun / pos', a?.nama);
   const [lg, g] = isian('Kelompok', a?.grup || grupAktif()[0].nama, grupAktif().map(x => [x.nama, `${x.ikon} ${x.nama}`]));
-  const [ls, s] = isian('Saldo awal (sebelum transaksi di aplikasi ini)', a?.awal || 0);
+  const [ls, s] = isian('Saldo awal (sebelum transaksi di aplikasi ini)', teksAngka(a?.awal || 0));
   const [ll, l] = isian('Nama panggilan di chat (pisahkan koma)', (a?.alias || []).join(', '));
   const [li, ik] = isianIkon(a?.ikon);
   const [lp, ind] = isian('Sub-akun dari (rekening aslinya)', (a && induk(a)?.id) || '',
@@ -210,7 +218,7 @@ function ubahAkun(a) {
   dialog([ln, lp, lg, ls, ll, li], () => {
     const nama = n.value.trim();
     if (!nama || kembar(akunAktif(), nama, a)) return alert('Nama wajib diisi dan tidak boleh sama'), false;
-    const baru = { nama, induk: ind.value, grup: g.value, ikon: ik.value.trim(), awal: Number(s.value.replace(/,\d{1,2}$/, '').replace(/[^\d-]/g, '')) || 0,
+    const baru = { nama, induk: ind.value, grup: g.value, ikon: ik.value.trim(), awal: keAngka(s.value),
       alias: l.value.split(',').map(x => x.trim()).filter(Boolean), ubah: Date.now() };
     if (a) Object.assign(a, baru); else data.akun.push({ id: uid(), ...baru });
     simpan(); segarkan();
@@ -220,10 +228,11 @@ function ubahAkun(a) {
 function ubahGrup(g) {
   const [ln, n] = isian('Nama kelompok', g?.nama);
   const [li, ik] = isianIkon(g?.ikon || '📁');
-  dialog([ln, li], () => {
+  const [lb, bb] = isian('Dihitung sebagai uang bebasku?', g && !bebasGrup(g) ? 'tidak' : '', [['', 'Ya'], ['tidak', 'Tidak (titipan, utang, dll.)']]);
+  dialog([ln, lb, li], () => {
     const nama = n.value.trim();
     if (!nama || kembar(grupAktif(), nama, g)) return alert('Nama wajib diisi dan tidak boleh sama'), false;
-    const baru = { nama, ikon: ik.value.trim() || '📁', ubah: Date.now() };
+    const baru = { nama, bukanBebas: bb.value === 'tidak', ikon: ik.value.trim() || '📁', ubah: Date.now() };
     if (g) {
       for (const a of data.akun) if (a.grup === g.nama) Object.assign(a, { grup: nama, ubah: Date.now() });
       Object.assign(g, baru);
@@ -293,14 +302,41 @@ function gambarSaldo() {
 }
 
 // ---------- Pengaturan ----------
+function susun(daftar) {
+  daftar.forEach((x, i) => Object.assign(x, { urut: i, ubah: Date.now() }));
+  simpan(); segarkan();
+}
+// Baris dengan tombol naik/turun di antara saudaranya
+function barisUrut(x, saudara, ubah, kelas = '') {
+  const i = saudara.indexOf(x);
+  const geser = (arah, label) => {
+    const b = tombol(label, () => { const d = [...saudara]; [d[i], d[i + arah]] = [d[i + arah], d[i]]; susun(d); }, 'panah');
+    b.disabled = !saudara[i + arah];
+    b.ariaLabel = `${arah < 0 ? 'Naikkan' : 'Turunkan'} ${x.nama}`;
+    return b;
+  };
+  return el('div', { className: 'urut ' + kelas },
+    baris(x.awal === undefined ? x.ikon : ikonAkun(x), x.nama, null, () => ubah(x)),
+    geser(-1, '▲'), geser(1, '▼'));
+}
 let halaman = '', jenisKat = 'keluar';
 const buka = h => { halaman = h; gambarAtur(); $('main').scrollTop = 0; };
 const HALAMAN = {
-  akun: ['👛', 'Akun & pos', () => [tombol('➕ Tambah akun', () => ubahAkun(), 'blok'),
-    ...akunAktif().filter(a => !induk(a)).flatMap(a => [a, ...subDari(a)]).map(a =>
-      baris(ikonAkun(a), a.nama, el('small', { textContent: induk(a) ? 'sub ' + induk(a).nama : a.grup }), () => ubahAkun(a)))]],
+  akun: ['👛', 'Akun & pos', () => {
+    const isi = [tombol('➕ Tambah akun', () => ubahAkun(), 'blok'), tombol('🔤 Urutkan semua A–Z', () => {
+      if (!confirm('Urutan akun diganti jadi A–Z?')) return;
+      susun([...akunAktif()].sort((a, b) => a.nama.localeCompare(b.nama, 'id')));
+    }, 'blok'), el('p', {}, el('small', { textContent: 'Pakai ▲ ▼ untuk mengatur posisi. Sub-akun diatur di dalam induknya.' }))];
+    for (const g of grupAktif()) {
+      const utama = akunAktif().filter(a => a.grup === g.nama && !induk(a));
+      if (!utama.length) continue;
+      isi.push(el('h2', { textContent: `${g.ikon} ${g.nama}` }), el('div', { className: 'kartu daftar' }, ...utama.flatMap(a => [
+        barisUrut(a, utama, ubahAkun), ...subDari(a).map(x => barisUrut(x, subDari(a), ubahAkun, 'sub'))])));
+    }
+    return isi;
+  }],
   grup: ['📁', 'Kelompok akun', () => [tombol('➕ Tambah kelompok', () => ubahGrup(), 'blok'),
-    ...grupAktif().map(g => baris(g.ikon, g.nama, el('small', { textContent: akunAktif().filter(a => a.grup === g.nama).length + ' akun' }), () => ubahGrup(g)))]],
+    el('div', { className: 'kartu daftar' }, ...grupAktif().map(g => barisUrut(g, grupAktif(), ubahGrup)))]],
   kategori: ['🏷️', 'Kategori & kata kunci', () => [
     el('div', { className: 'aksi pilah' }, ...[['keluar', 'Keluar'], ['masuk', 'Masuk'], ['transfer', 'Transfer']]
       .map(([j, t]) => tombol(t, () => { jenisKat = j; gambarAtur(); }, j === jenisKat ? 'utama' : ''))),
@@ -313,6 +349,12 @@ const HALAMAN = {
     return [ln, el('h2', { textContent: 'Tema warna' }), ...Object.entries(TEMA).map(([id, [nama, warna]]) =>
       baris('', nama + ((data.setelan.tema || 'pink') === id ? ' ✓' : ''), el('span', { className: 'bulat', style: 'background:' + warna }), () => atur({ tema: id })))];
   }],
+  gajian: ['📅', 'Gajian & periode', () => {
+    const [lt, t] = isian('Gajian tiap tanggal', data.setelan.gajian || '',
+      [['', 'Belum diatur (periode per bulan kalender)'], ...Array.from({ length: 31 }, (_, i) => [i + 1, 'Tanggal ' + (i + 1)])]);
+    t.onchange = () => { data.setelan = { ...data.setelan, gajian: Number(t.value) || 0, ubah: Date.now() }; simpan(); segarkan(); };
+    return [lt, el('p', {}, el('small', { textContent: 'Di Beranda, satu periode dihitung dari gajian ke gajian. Bulan yang lebih pendek pakai tanggal terakhirnya.' }))];
+  }],
   data: ['💾', 'Data & backup', () => isiData]
 };
 function gambarAtur() {
@@ -320,6 +362,107 @@ function gambarAtur() {
   $('#atur').replaceChildren(...(h
     ? [tombol('‹ Pengaturan', () => buka('')), el('h2', { textContent: `${h[0]} ${h[1]}` }), ...h[2]()]
     : Object.entries(HALAMAN).map(([id, [ikon, nama]]) => baris(ikon, nama, el('span', { textContent: '›' }), () => buka(id)))));
+}
+
+// ---------- Beranda ----------
+const bebasGrup = g => !(g.bukanBebas ?? ['g3', 'g4'].includes(g.id));
+const akunBebas = () => akunAktif().filter(a => { const g = grupAktif().find(x => x.nama === a.grup); return !g || bebasGrup(g); });
+// Tanggal gajian pada bulan tertentu (31 di bulan pendek = hari terakhir)
+const tglGajian = (y, b, h) => new Date(y, b, Math.min(h, new Date(y, b + 1, 0).getDate()));
+function periode(sekarang, gajian) {
+  const y = sekarang.getFullYear(), b = sekarang.getMonth(), h = gajian || 1;
+  const geser = sekarang < tglGajian(y, b, h) ? -1 : 0;
+  const mulai = n => tglGajian(y, b + geser + n, h);
+  return { lalu: mulai(-1), awal: mulai(0), berikut: mulai(1) };
+}
+const hariAntara = (a, b) => Math.round((b - a) / 864e5);
+const pendek = d => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+
+function ringkasan(sekarang) {
+  const p = periode(sekarang, data.setelan.gajian);
+  const bebas = new Set(akunBebas().map(a => a.id));
+  const antara = (dari, sampai) => data.trx.filter(t => !t.hapus && t.jenis !== 'transfer'
+    && bebas.has(t.dari || t.ke) && t.tgl >= iso(dari) && t.tgl <= iso(sampai));
+  const jumlah = (daftar, jenis) => daftar.filter(t => t.jenis === jenis).reduce((s, t) => s + t.nominal, 0);
+  const ini = antara(p.awal, sekarang);
+  // Dibandingkan dengan periode lalu sampai hari ke sekian yang sama
+  const sama = new Date(p.lalu); sama.setDate(sama.getDate() + hariAntara(p.awal, sekarang));
+  const akhirLalu = new Date(p.awal); akhirLalu.setDate(akhirLalu.getDate() - 1);
+  const lalu = antara(p.lalu, sama < akhirLalu ? sama : akhirLalu);
+  const perKat = {};
+  for (const t of ini) if (t.jenis === 'keluar') perKat[t.kategori] = (perKat[t.kategori] || 0) + t.nominal;
+  return { p, bebas: akunBebas().reduce((s, a) => s + saldo(a), 0), masuk: jumlah(ini, 'masuk'), keluar: jumlah(ini, 'keluar'),
+    keluarLalu: jumlah(lalu, 'keluar'), boros: Object.entries(perKat).sort((a, b) => b[1] - a[1]).slice(0, 3) };
+}
+
+function pengingat(sekarang, p) {
+  const daftar = [];
+  const terakhir = data.trx.filter(t => !t.hapus && t.tgl <= iso(sekarang)).reduce((m, t) => t.tgl > m ? t.tgl : m, '');
+  const jeda = terakhir && hariAntara(new Date(terakhir + 'T00:00'), sekarang);
+  if (jeda > 2) daftar.push(['✍️', `Terakhir nyatat ${pendek(new Date(terakhir + 'T00:00'))} (${jeda} hari lalu). Yuk lanjutin.`, () => pindah('chat')]);
+  if (!data.setelan.gajian) daftar.push(['📅', 'Atur tanggal gajian dulu yuk.', () => { pindah('atur'); buka('gajian'); }]);
+  else {
+    const sisa = hariAntara(sekarang, p.berikut);
+    if (+p.awal === +sekarang) daftar.push(['🎉', 'Hari ini gajian!', bukaRutin]);
+    else if (sisa <= 7) daftar.push(['💸', `Gajian ${sisa} hari lagi.`]);
+  }
+  let backup = '';
+  try { backup = localStorage.getItem(KUNCI + '-backup') || ''; } catch {}
+  if (data.trx.length && (!backup || hariAntara(new Date(backup + 'T00:00'), sekarang) > 30))
+    daftar.push(['💾', backup ? 'Sudah lebih dari sebulan belum backup.' : 'Datamu belum pernah di-backup.', () => { pindah('atur'); buka('data'); }]);
+  return daftar;
+}
+
+function gambarBeranda() {
+  const wadah = $('#beranda');
+  if (!akunAktif().length) return wadah.replaceChildren(el('h2', { textContent: 'Selamat datang 👋' }),
+    baris('💾', 'Muat file akun atau backup', '', () => { pindah('atur'); buka('data'); }),
+    baris('👛', 'Tambah akun sendiri', '', () => { pindah('atur'); buka('akun'); }));
+  const sekarang = new Date(); sekarang.setHours(0, 0, 0, 0);
+  const r = ringkasan(sekarang), akhir = new Date(r.p.berikut); akhir.setDate(akhir.getDate() - 1);
+  const angka = (judul, n, kelas = '') => el('div', {}, el('small', { textContent: judul }), el('b', { textContent: rp(n), className: kelas }));
+  const selisih = r.keluar - r.keluarLalu;
+  const ingat = pengingat(sekarang, r.p);
+  wadah.replaceChildren(
+    el('div', { className: 'total' }, el('div', { textContent: 'Uang bebas kamu' }), el('b', { textContent: rp(r.bebas) }),
+      el('div', { className: 'kecil', textContent: 'di luar titipan dan utang' })),
+    el('div', { className: 'aksi cepat' }, tombol('✍️ Catat', () => pindah('chat'), 'utama'), tombol('🔁 Rutin Gajian', bukaRutin, 'utama')),
+    ingat.length ? el('h2', { textContent: '🔔 Pengingat' }) : '',
+    ...ingat.map(([ikon, teks, fn]) => baris(ikon, teks, '', fn || (() => {}))),
+    el('h2', { textContent: `📊 Periode ${pendek(r.p.awal)} – ${pendek(akhir)}` }),
+    el('div', { className: 'kartu angka3' }, angka('Masuk', r.masuk), angka('Keluar', r.keluar), angka('Sisa', r.masuk - r.keluar, r.masuk < r.keluar ? 'minus' : '')),
+    el('p', {}, el('small', { textContent: !r.keluarLalu ? 'Belum ada pembanding dari periode lalu.'
+      : `Pengeluaran ${selisih > 0 ? 'naik' : 'turun'} ${rp(Math.abs(selisih))} dibanding periode lalu di hari yang sama.` })),
+    el('h2', { textContent: '🔥 Paling boros' }),
+    ...(r.boros.length ? r.boros.map(([nama, n]) => el('div', { className: 'kartu boros' },
+      el('div', {}, el('span', { textContent: `${ikonKat('keluar', nama)} ${nama}` }), el('b', { textContent: rp(n) })),
+      el('div', { className: 'batang', style: `width:${Math.round(n / r.boros[0][1] * 100)}%` })))
+      : [el('p', {}, el('small', { textContent: 'Belum ada pengeluaran di periode ini.' }))]));
+}
+
+// ---------- Rutin Gajian: daftar transfer bulanan, disimpan sekaligus ----------
+function bukaRutin() {
+  const opsi = [['', 'Pilih akun'], ...akunAktif().map(a => [a.id, `${ikonAkun(a)} ${a.nama}`])];
+  const daftar = el('div');
+  const tambah = (x = {}) => {
+    const [ld, d] = isian('Dari', x.dari, opsi), [lk, k] = isian('Ke', x.ke, opsi);
+    const [ln, n] = isian('Nominal', x.nominal ? teksAngka(x.nominal) : ''); n.inputMode = 'decimal';
+    const wadah = el('fieldset', {}, ld, lk, ln, tombol('Hapus baris ini', () => wadah.remove()));
+    wadah.ambil = () => ({ dari: d.value, ke: k.value, nominal: Math.abs(keAngka(n.value)) });
+    daftar.append(wadah);
+  };
+  (data.setelan.rutin?.length ? data.setelan.rutin : [{}]).forEach(tambah);
+  const [lc, catat] = isian('Setelah disimpan', 'ya', [['ya', 'Catat juga transfernya hari ini'], ['', 'Simpan daftarnya saja']]);
+  dialog([el('h2', { textContent: '🔁 Rutin Gajian' }), daftar, tombol('➕ Tambah baris', () => tambah(), 'blok'), lc], () => {
+    const isi = [...daftar.children].map(x => x.ambil()).filter(x => x.dari || x.ke || x.nominal);
+    if (isi.some(x => !x.dari || !x.ke || x.dari === x.ke)) return alert('Tiap baris perlu akun asal dan tujuan yang berbeda'), false;
+    const dicatat = catat.value ? isi.filter(x => x.nominal) : [];
+    if (dicatat.length && !confirm(`Catat ${dicatat.length} transfer hari ini, total ${rp(dicatat.reduce((s, x) => s + x.nominal, 0))}?`)) return false;
+    data.setelan = { ...data.setelan, rutin: isi, ubah: Date.now() };
+    data.trx.push(...dicatat.map(x => ({ ...x, id: uid(), ubah: Date.now(), jenis: 'transfer', kategori: 'General Transfer',
+      sub: '', catatan: 'rutin gajian', tgl: hariIni() })));
+    simpan(); segarkan();
+  });
 }
 
 // ---------- Atur: backup ----------
@@ -352,7 +495,8 @@ berkasCSV.onchange = async () => {
   });
   const lewat = hasil.gagal.length
     ? `\n${hasil.gagal.length} baris dilewati (nominal/tanggal/akun kosong atau salah), mis. baris ${hasil.gagal.slice(0, 8).join(', ')}` : '';
-  if (!baru.length && !beda.length) return alert('Tidak ada transaksi baru atau berubah.' + lewat);
+  const bedaAwal = Object.entries(hasil.awal || {}).some(([id, n]) => data.akun.some(a => a.id === id && (a.awal || 0) !== n));
+  if (!baru.length && !beda.length && !bedaAwal) return alert('Tidak ada transaksi baru atau berubah.' + lewat);
   const awal = hasil.awal || {};
   const dipakai = new Set([...hasil.trx.flatMap(t => [t.dari, t.ke]), ...Object.keys(awal)]);
   const akunBaru = hasil.akunBaru.filter(a => dipakai.has(a.id) && !data.akun.some(x => x.id === a.id && !x.hapus));
@@ -375,7 +519,7 @@ berkasCSV.onchange = async () => {
     if (u.value) for (const t of beda) Object.assign(ada.get(t.id), t, { ubah: Date.now() });
     for (const a of akunAktif()) {
       let nilai = a.awal || 0;
-      if (m.value === 'tetap') nilai += (dulu.get(a.id) ?? 0) - saldo(a);
+      if (m.value === 'tetap') nilai = duaDesimal(nilai + (dulu.get(a.id) ?? 0) - saldo(a));
       else if (hasil.awal && dipakai.has(a.id)) nilai = awal[a.id] || 0;
       if (nilai !== (a.awal || 0)) Object.assign(a, { awal: nilai, ubah: Date.now() });
     }
@@ -393,7 +537,10 @@ berkas.onchange = async () => {
   berkas.value = '';
 };
 const isiData = [
-  tombol('⬇️ Backup data (untuk pindah HP/laptop)', () => unduh(`dompetku-${hariIni()}.json`, JSON.stringify(data), 'application/json'), 'blok'),
+  tombol('⬇️ Backup data (untuk pindah HP/laptop)', () => {
+    unduh(`dompetku-${hariIni()}.json`, JSON.stringify(data), 'application/json');
+    try { localStorage.setItem(KUNCI + '-backup', hariIni()); } catch {}
+  }, 'blok'),
   tombol('⬆️ Muat file akun / backup (digabung)', () => berkas.click(), 'blok'),
   tombol('📄 Ekspor CSV (buka di Excel)', () => unduh(`dompetku-${hariIni()}.csv`, csv(), 'text/csv'), 'blok'),
   tombol('📥 Impor CSV (data aplikasi lama)', () => berkasCSV.click(), 'blok'),
@@ -403,21 +550,26 @@ document.body.append(berkas, berkasCSV);
 
 // ---------- Navigasi ----------
 const bukaMenu = ya => { $('#menu').hidden = $('#tirai').hidden = !ya; };
+$('#tutup').onclick = () => bukaMenu(false);
 $('#burger').onclick = () => bukaMenu(true);
 $('#tirai').onclick = () => bukaMenu(false);
-document.querySelectorAll('nav button').forEach(n => n.onclick = () => {
+function pindah(tab) {
   bukaMenu(false);
-  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('aktif', x === n));
-  for (const id of ['chat', 'saldo', 'atur']) $('#' + id).hidden = id !== n.dataset.tab;
-  $('#kirim').hidden = n.dataset.tab !== 'chat';
-  $('main').scrollTop = n.dataset.tab === 'chat' ? $('main').scrollHeight : 0;
-  if (n.dataset.tab === 'saldo') gambarSaldo();
-  if (n.dataset.tab === 'atur') buka('');
-});
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('aktif', x.dataset.tab === tab));
+  for (const id of ['beranda', 'chat', 'saldo', 'atur']) $('#' + id).hidden = id !== tab;
+  $('#kirim').hidden = tab !== 'chat';
+  $('main').scrollTop = tab === 'chat' ? $('main').scrollHeight : 0;
+  if (tab === 'beranda') gambarBeranda();
+  if (tab === 'saldo') gambarSaldo();
+  if (tab === 'atur') buka('');
+}
+document.querySelectorAll('nav button').forEach(n => n.onclick = () => pindah(n.dataset.tab));
 
 rapikan(); pakaiTema();
 balon('app', akunAktif().length
   ? 'Hai! Ketik transaksimu, satu baris satu transaksi.\nContoh:\n25rb kopi gopay\ntf 100rb bsi ke mandiri\ngaji 3jt bsi'
-  : 'Hai! Mulai dengan memuat file akun-awal.json di Atur > Data & backup, atau tambah akun di Atur > Akun & pos.');
+  : 'Hai! Mulai dengan memuat file akun-awal.json di Pengaturan > Data & backup, atau tambah akun di Pengaturan > Akun & pos.');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+gambarBeranda();

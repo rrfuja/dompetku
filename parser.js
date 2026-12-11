@@ -22,6 +22,14 @@ const KATEGORI = {
   masuk: { 'Income': 'gaji bonus thr honor', 'Investment': 'dividen bagi hasil bunga', 'Others': 'refund cashback' },
   transfer: { 'General Transfer': '' }
 };
+const duaDesimal = n => Math.round(n * 100) / 100;
+// "25.000,50" atau "25,000.50" -> 25000.5. Pemisah diikuti 1-2 angka = desimal, selain itu ribuan
+function keAngka(s) {
+  s = String(s).trim();
+  const [, bulat, pecahan] = s.match(/^(.*?)(?:[.,](\d{1,2}))?$/);
+  const n = Number(bulat.replace(/\D/g, '') + (pecahan ? '.' + pecahan : '')) || 0;
+  return s.startsWith('-') ? -n : n;
+}
 const BULAN = ['jan','feb','mar','apr','mei','jun','jul','agu','sep','okt','nov','des'];
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -94,8 +102,8 @@ function baca(baris, akun, ingatan = {}, hariIni = new Date(), kategoriku = KATE
     .map(x => {
       const satuan = x[2];
       let n;
-      if (satuan) n = Math.round(parseFloat(x[1].replace(',', '.')) * (/^j/.test(satuan) ? 1e6 : 1e3));
-      else n = Number(x[1].replace(/[.,]\d{1,2}$/, '').replace(/[.,]/g, ''));
+      if (satuan) n = duaDesimal(parseFloat(x[1].replace(',', '.')) * (/^j/.test(satuan) ? 1e6 : 1e3));
+      else n = keAngka(x[1]);
       return { n, satuan, teks: x[0] };
     });
   const pilih = angka.find(a => a.satuan) || angka.sort((a, b) => b.n - a.n)[0];
@@ -167,7 +175,7 @@ function pecahCSV(teks) {
   return hasil.filter(b => b.some(x => x.trim()));
 }
 
-const angkaCSV = s => Number(String(s).trim().replace(/[.,]\d{1,2}$/, '').replace(/\D/g, '')) || 0;
+const angkaCSV = s => Math.abs(keAngka(s));
 function tanggalCSV(s) {
   let m = s.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/), y, b, h;
   if (m) [, y, b, h] = m.map(Number);
@@ -185,7 +193,7 @@ function teksDari(buf) {
 function angkaLama(s) {
   s = String(s).trim();
   s = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
-  return s ? Math.round(Number(s)) || 0 : 0;
+  return s ? duaDesimal(Number(s)) || 0 : 0;
 }
 
 // Ekspor asli aplikasi lama. Baris SYSTEM/INIT_AMOUNT = saldo awal akun
@@ -268,4 +276,4 @@ function bacaCSV(teks, akun) {
   });
   return { trx, akunBaru, gagal };
 }
-if (typeof module !== 'undefined') module.exports = { baca, gabung, bacaCSV, teksDari, KATEGORI };
+if (typeof module !== 'undefined') module.exports = { keAngka, baca, gabung, bacaCSV, teksDari, KATEGORI };
