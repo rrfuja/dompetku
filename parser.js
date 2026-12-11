@@ -46,8 +46,35 @@ function baca(baris, akun, ingatan = {}, hariIni = new Date(), kategoriku = KATE
 
   // 2. Tanggal
   let tgl = new Date(hariIni.getFullYear(), hariIni.getMonth(), hariIni.getDate());
-  let m;
-  if (/\bkemar[ie]n\b/.test(s)) { tgl.setDate(tgl.getDate() - 1); s = s.replace(/\bkemar[ie]n\b/, ' '); }
+  let m, tglSemua = null;
+  // Banyak tanggal: "1-5 des", "28 nov - 2 des", "1,3,7 des"
+  const bln = `(${BULAN.join('|')})[a-z]*`, sd = '\\s*(?:-|–|sampai|sampe|s/d|sd)\\s*';
+  const rentang = s.match(new RegExp(`\\b(?:tgl\\s*)?(\\d{1,2})(?:\\s*${bln})?${sd}(\\d{1,2})\\s*${bln}(?![a-z])`));
+  const deret = s.match(new RegExp(`\\b(?:tgl\\s*)?(\\d{1,2}(?:\\s*(?:,|dan|&)\\s*\\d{1,2})+)\\s*${bln}(?![a-z])`));
+  const tahunIni = hariIni.getFullYear();
+  const buat = (h, b, y) => { const d = new Date(y, b, h); return d.getMonth() === (b + 12) % 12 && d.getDate() === h ? d : null; };
+  let daftarTgl = null, cocok = null;
+  if (rentang) {
+    const [teks, h1, b1, h2, b2] = rentang;
+    const akhirB = BULAN.indexOf(b2), awalB = b1 ? BULAN.indexOf(b1) : akhirB;
+    let y = tahunIni;
+    if (new Date(y, awalB, +h1) > hariIni) y--;
+    const awal = buat(+h1, awalB, y), akhir = buat(+h2, akhirB, akhirB < awalB ? y + 1 : y);
+    if (awal && akhir && akhir >= awal && akhir - awal <= 62 * 864e5) {
+      daftarTgl = []; cocok = teks;
+      for (const d = awal; d <= akhir; d.setDate(d.getDate() + 1)) daftarTgl.push(iso(d));
+    }
+  } else if (deret) {
+    const b = BULAN.indexOf(deret[2]);
+    const hari = deret[1].match(/\d+/g).map(h => buat(+h, b, new Date(tahunIni, b, +h) > hariIni ? tahunIni - 1 : tahunIni));
+    if (hari.every(Boolean)) { daftarTgl = [...new Set(hari.map(iso))]; cocok = deret[0]; }
+  }
+  if (daftarTgl) {
+    s = s.replace(cocok, ' ').replace(/\b(masing[\s-]*masing|@|per ?hari|tiap hari|setiap hari)(?![a-z])/g, ' ');
+    tglSemua = daftarTgl.length > 1 ? daftarTgl : null;
+    tgl = new Date(daftarTgl[0] + 'T00:00');
+  }
+  else if (/\bkemar[ie]n\b/.test(s)) { tgl.setDate(tgl.getDate() - 1); s = s.replace(/\bkemar[ie]n\b/, ' '); }
   else if ((m = s.match(new RegExp(`\\b(\\d{1,2})\\s*(${BULAN.join('|')})[a-z]*\\b`)))) {
     tgl = new Date(tgl.getFullYear(), BULAN.indexOf(m[2]), +m[1]);
     if (tgl > hariIni) tgl.setFullYear(tgl.getFullYear() - 1);
@@ -102,7 +129,7 @@ function baca(baris, akun, ingatan = {}, hariIni = new Date(), kategoriku = KATE
       || (biasa in daftar ? biasa : Object.keys(daftar)[0]);
   }
   return { jenis, nominal: pilih?.n || 0, perluCek: !!pilih && !pilih.satuan && pilih.n < 1000,
-    dari, ke, kategori, catatan, tgl: iso(tgl) };
+    dari, ke, kategori, catatan, tgl: iso(tgl), ...(tglSemua && { tglSemua }) };
 }
 
 // Gabung dua kumpulan data: per id, yang terakhir diubah yang menang
@@ -150,9 +177,55 @@ function tanggalCSV(s) {
   return d.getMonth() === b - 1 && d.getDate() === h ? iso(d) : null;
 }
 
+// UTF-8, atau Big5 (dipakai ekspor aplikasi lama untuk tanda baca tertentu)
+function teksDari(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { return new TextDecoder('big5').decode(buf); }
+}
+function angkaLama(s) {
+  s = String(s).trim();
+  s = /^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  return s ? Math.round(Number(s)) || 0 : 0;
+}
+
+// Ekspor asli aplikasi lama. Baris SYSTEM/INIT_AMOUNT = saldo awal akun
+function bacaLama([kepala, ...isi], akun) {
+  const judul = kepala.map(x => x.trim().toLowerCase());
+  const trx = [], akunBaru = [], gagal = [], awal = {};
+  const idAkun = nama => {
+    const n = nama.toLowerCase();
+    if (!n) return null;
+    let a = [...akun, ...akunBaru].find(x => !x.hapus && x.nama.toLowerCase() === n);
+    if (!a) akunBaru.push(a = { id: 'imp-' + n, nama, grup: 'Harian', alias: [], awal: 0, ubah: 1 });
+    return a.id;
+  };
+  isi.forEach((b, i) => {
+    const ambil = x => (b[judul.indexOf(x)] ?? '').trim();
+    let dari = ambil('expense(transfer out)'), ke = ambil('income(transfer in)');
+    let nominal = angkaLama(ambil('amount'));
+    if (ambil('category') === 'SYSTEM') {
+      const id = idAkun(ke || dari);
+      if (id) awal[id] = nominal;
+      return;
+    }
+    const d = ambil('date').match(/^(\d{4})(\d\d)(\d\d)$/);
+    const tgl = d && tanggalCSV(`${d[1]}-${d[2]}-${d[3]}`);
+    if (!tgl || !nominal || (!dari && !ke)) return gagal.push(i + 2);
+    if (nominal < 0) { [dari, ke] = [ke, dari]; nominal = -nominal; }
+    const jenis = dari && ke ? 'transfer' : dari ? 'keluar' : 'masuk';
+    const utama = ambil('category'), sub = ambil('sub-category');
+    trx.push({ id: 'lama-' + (ambil('uid') || ambil('id')), ubah: 1, tgl, jenis, nominal,
+      dari: idAkun(dari), ke: idAkun(ke), kategori: (jenis === 'transfer' ? sub : utama) || utama,
+      sub: jenis === 'transfer' ? '' : sub, catatan: [ambil('note'), ambil('payee/payer')].filter(Boolean).join(' · ') });
+  });
+  return { trx, akunBaru, gagal, awal };
+}
+
 // Hasil: transaksi, akun baru, dan baris yang gagal dibaca
 function bacaCSV(teks, akun) {
-  const [kepala = [], ...isi] = pecahCSV(teks);
+  const semua = pecahCSV(teks);
+  const [kepala = [], ...isi] = semua;
+  if (kepala.some(x => x.trim().toLowerCase() === 'expense(transfer out)')) return bacaLama(semua, akun);
   const judul = kepala.map(x => x.trim().toLowerCase());
   const cari = (...n) => judul.findIndex(x => n.includes(x));
   const k = { tgl: cari('tanggal', 'date'), jenis: cari('jenis', 'type'), nominal: cari('nominal', 'amount'),
@@ -183,16 +256,16 @@ function bacaCSV(teks, akun) {
     const [utama, ...sisa] = ambil('kat').split(' - ').map(x => x.trim());
     const sub = sisa.join(' - ');
     const kategori = (jenis === 'transfer' ? sub || utama : utama) || Object.keys(KATEGORI[jenis]).at(jenis === 'masuk' ? 0 : -1);
-    const catatan = [ambil('cat'), jenis !== 'transfer' && sub ? `(${sub})` : ''].filter(Boolean).join(' ');
+    const catatan = ambil('cat');
     // ID dari isi baris, supaya file yang sama diimpor dua kali tidak dobel
     const kunci = [tgl, jenis, nominal, dari, ke, kategori, catatan].join('|').toLowerCase();
     hitung[kunci] = (hitung[kunci] || 0) + 1;
     const id = ambil('id') || `csv-${kunci}-${hitung[kunci]}`;
-    trx.push({ id, ubah: 1, tgl, jenis, nominal, dari: idAkun(dari), ke: idAkun(ke), kategori, catatan });
+    trx.push({ id, ubah: 1, tgl, jenis, nominal, dari: idAkun(dari), ke: idAkun(ke), kategori, sub: jenis === 'transfer' ? '' : sub, catatan });
     const fee = angkaCSV(ambil('fee'));
     if (fee && jenis === 'transfer') trx.push({ id: id + '-fee', ubah: 1, tgl, jenis: 'keluar', nominal: fee,
       dari: idAkun(dari), ke: null, kategori: 'Fee', catatan: 'Biaya transfer' });
   });
   return { trx, akunBaru, gagal };
 }
-if (typeof module !== 'undefined') module.exports = { baca, gabung, bacaCSV, KATEGORI };
+if (typeof module !== 'undefined') module.exports = { baca, gabung, bacaCSV, teksDari, KATEGORI };

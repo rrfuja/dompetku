@@ -73,16 +73,39 @@ function lengkapi(t, b) {
   if (sisi) return tanya(`${ket}\n${sisi === 'dari' ? 'Dari' : 'Masuk ke'} akun mana?`,
     akunAktif().filter(a => a.id !== t.dari && a.id !== t.ke).map(a => [`${ikonAkun(a)} ${a.nama}`, () => { t[sisi] = a.id; }]));
   delete t.perluCek;
+  if (t.tglSemua) return konfirmasiBanyak(t, b);
   Object.assign(t, { id: uid(), ubah: Date.now() });
   data.trx.push(t);
   simpan();
   kartu(t, b);
 }
 
+// Beberapa tanggal sekaligus: tampilkan dulu, baru simpan
+function konfirmasiBanyak(t, b) {
+  const { tglSemua, ...dasar } = t;
+  const tgl = x => x.split('-').reverse().join('/');
+  const info = `${ringkas({ ...dasar, tgl: tglSemua[0] }).split('\n')[0]}\n` +
+    (t.jenis === 'transfer' ? `${namaAkun(t.dari)} → ${namaAkun(t.ke)}` : namaAkun(t.dari || t.ke)) +
+    (t.catatan ? ` · ${t.catatan}` : '') +
+    `\n${tglSemua.length} transaksi: ${tglSemua.map(tgl).join(', ')}\nTotal ${rp(t.nominal * tglSemua.length)}`;
+  b.replaceChildren(info, el('div', { className: 'aksi' },
+    tombol('Simpan semua', () => {
+      const baru = tglSemua.map(x => ({ ...dasar, tgl: x, id: uid(), ubah: Date.now() }));
+      data.trx.push(...baru);
+      simpan();
+      b.replaceChildren(`✅ Tersimpan\n${info}`, el('div', { className: 'aksi' }, tombol('Batalkan semua', () => {
+        for (const x of baru) Object.assign(x, { hapus: true, ubah: Date.now() });
+        simpan(); b.replaceChildren('Dibatalkan.');
+      })));
+    }, 'utama'),
+    tombol('Batal', () => b.replaceChildren('Dibatalkan.'))));
+  b.scrollIntoView({ block: 'nearest' });
+}
+
 function ringkas(t) {
   const akun = t.jenis === 'transfer' ? `${namaAkun(t.dari)} → ${namaAkun(t.ke)}` : namaAkun(t.dari || t.ke);
   const tanda = { keluar: '−', masuk: '+', transfer: '⇄' }[t.jenis];
-  return `${ikonKat(t.jenis, t.kategori)} ${tanda} ${rp(t.nominal)} · ${t.kategori}\n${akun} · ${t.tgl.split('-').reverse().join('/')}` +
+  return `${ikonKat(t.jenis, t.kategori)} ${tanda} ${rp(t.nominal)} · ${t.kategori}${t.sub ? ' › ' + t.sub : ''}\n${akun} · ${t.tgl.split('-').reverse().join('/')}` +
     (t.catatan ? `\n${t.catatan}` : '');
 }
 function kartu(t, b) {
@@ -138,18 +161,22 @@ function ubahTrx(t, b) {
   const [lg, g] = isian('Kategori', t.kategori, opsiKat(t.jenis, t.kategori));
   const [lt, tg] = isian('Tanggal', null); tg.type = 'date'; tg.value = t.tgl;
   const [lc, c] = isian('Catatan', t.catatan);
+  const [lsub, sub] = isian('Subkategori (boleh kosong)', t.sub);
+  sub.setAttribute('list', 'daftar-sub');
+  const saran = el('datalist', { id: 'daftar-sub' }, ...[...new Set(data.trx.filter(x => x.sub && x.kategori === t.kategori).map(x => x.sub))]
+    .map(value => el('option', { value })));
   const sesuaikan = () => { ld.hidden = j.value === 'masuk'; lk.hidden = j.value === 'keluar'; };
   j.onchange = () => {
     g.replaceChildren(...opsiKat(j.value).map(([value, textContent]) => el('option', { value, textContent })));
     sesuaikan();
   };
   sesuaikan();
-  dialog([ln, lj, ld, lk, lg, lt, lc], () => {
+  dialog([ln, lj, ld, lk, lg, lsub, saran, lt, lc], () => {
     const nominal = Number(n.value.replace(/\D/g, ''));
     if (!nominal || !tg.value) return alert('Nominal dan tanggal wajib diisi'), false;
     if (j.value === 'transfer' && d.value === k.value) return alert('Akun asal dan tujuan harus beda'), false;
     Object.assign(t, { nominal, jenis: j.value, dari: j.value === 'masuk' ? null : d.value,
-      ke: j.value === 'keluar' ? null : k.value, kategori: g.value, tgl: tg.value, catatan: c.value.trim(), ubah: Date.now() });
+      ke: j.value === 'keluar' ? null : k.value, kategori: g.value, sub: sub.value.trim(), tgl: tg.value, catatan: c.value.trim(), ubah: Date.now() });
     if (t.catatan) data.ingatan[t.jenis + ':' + t.catatan.toLowerCase()] = t.kategori;
     simpan(); kartu(t, b); if (!$('#saldo').hidden) gambarSaldo();
   }, () => { Object.assign(t, { hapus: true, ubah: Date.now() }); simpan(); kartu(t, b); if (!$('#saldo').hidden) gambarSaldo(); });
@@ -289,7 +316,7 @@ const hariIni = () => iso(new Date());
 const selCSV = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
 const susunCSV = baris => '﻿' + [KOLOM, ...baris].map(b => b.map(selCSV).join(',')).join('\n');
 const csv = () => susunCSV(data.trx.filter(t => !t.hapus).sort((a, b) => a.tgl.localeCompare(b.tgl)).map(t =>
-  [t.tgl, t.jenis, t.nominal, t.dari ? namaAkun(t.dari) : '', t.ke ? namaAkun(t.ke) : '', t.kategori, t.catatan, '', t.id]));
+  [t.tgl, t.jenis, t.nominal, t.dari ? namaAkun(t.dari) : '', t.ke ? namaAkun(t.ke) : '', t.sub ? `${t.kategori} - ${t.sub}` : t.kategori, t.catatan, '', t.id]));
 const template = () => susunCSV([
   ['11-12-2026', 'keluar', 25000, 'Gopay', '', 'Food', 'kopi (contoh)', '', 'CONTOH'],
   ['11-12-2026', 'masuk', 21168, 'Shopeepay', '', 'Income', 'refund (contoh)', '', 'CONTOH'],
@@ -300,25 +327,41 @@ berkasCSV.onchange = async () => {
   const file = berkasCSV.files[0];
   berkasCSV.value = '';
   let hasil;
-  try { hasil = bacaCSV(await file.text(), data.akun); } catch (e) { return alert(e.message); }
-  const ada = new Set(data.trx.map(t => t.id));
+  try { hasil = bacaCSV(teksDari(await file.arrayBuffer()), data.akun); } catch (e) { return alert(e.message); }
+  const ada = new Map(data.trx.map(t => [t.id, t]));
   const baru = hasil.trx.filter(t => !ada.has(t.id));
-  if (!baru.length) return alert(`Tidak ada transaksi baru. Baris gagal: ${hasil.gagal.join(', ') || 'tidak ada'}`);
-  const dipakai = new Set(baru.flatMap(t => [t.dari, t.ke]));
+  const beda = hasil.trx.filter(t => {
+    const x = ada.get(t.id);
+    return x && !x.hapus && ['tgl', 'jenis', 'nominal', 'dari', 'ke', 'kategori', 'sub', 'catatan'].some(k => (x[k] || '') !== (t[k] || ''));
+  });
+  const lewat = hasil.gagal.length
+    ? `\n${hasil.gagal.length} baris dilewati (nominal/tanggal/akun kosong atau salah), mis. baris ${hasil.gagal.slice(0, 8).join(', ')}` : '';
+  if (!baru.length && !beda.length) return alert('Tidak ada transaksi baru atau berubah.' + lewat);
+  const awal = hasil.awal || {};
+  const dipakai = new Set([...hasil.trx.flatMap(t => [t.dari, t.ke]), ...Object.keys(awal)]);
   const akunBaru = hasil.akunBaru.filter(a => dipakai.has(a.id) && !data.akun.some(x => x.id === a.id && !x.hapus));
-  const [lm, m] = isian('Saldo akun sekarang', 'tetap', [['tetap', 'Tetap, ini cuma riwayat'], ['hitung', 'Ikut berubah oleh data ini']]);
-  dialog([el('p', { textContent: `${baru.length} transaksi akan ditambahkan.` +
-    (akunBaru.length ? `\nAkun baru: ${akunBaru.map(a => a.nama).join(', ')}` : '') +
-    (hasil.gagal.length ? `\nBaris dilewati: ${hasil.gagal.join(', ')}` : ''), style: 'white-space:pre-wrap;margin-bottom:12px' }), lm], () => {
+  const [lm, m] = isian('Saldo akun sekarang', hasil.awal ? 'hitung' : 'tetap', hasil.awal
+    ? [['hitung', 'Dihitung dari data lama (saldo awal ikut file)'], ['tetap', 'Tetap, ini cuma riwayat']]
+    : [['tetap', 'Tetap, ini cuma riwayat'], ['hitung', 'Ikut berubah oleh data ini']]);
+  const [lu, u] = isian('Data yang sudah ada tapi isinya beda', 'ya', [['ya', 'Perbarui dengan isi file'], ['', 'Biarkan']]);
+  lu.hidden = !beda.length;
+  const manual = data.trx.some(t => !t.hapus && !t.id.startsWith('lama-'));
+  dialog([el('p', { textContent: `${baru.length} transaksi baru, ${beda.length} berbeda.` +
+    (akunBaru.length ? `\nAkun baru: ${akunBaru.map(a => a.nama).join(', ')}` : '') + lewat +
+    (hasil.awal && manual ? '\nPerhatian: transaksi yang sudah kamu ketik di sini ikut dihitung. Cek jangan sampai dobel.' : ''),
+    style: 'white-space:pre-wrap;margin-bottom:12px' }), lm, lu], () => {
     const dulu = new Map(akunAktif().map(a => [a.id, saldo(a)]));
     for (const a of akunBaru) {
       data.akun = data.akun.filter(x => x.id !== a.id);
       data.akun.push({ ...a, ubah: Date.now() });
     }
-    data.trx.push(...baru);
-    if (m.value === 'tetap') for (const a of akunAktif()) {
-      const selisih = (dulu.get(a.id) ?? 0) - saldo(a);
-      if (selisih) Object.assign(a, { awal: (a.awal || 0) + selisih, ubah: Date.now() });
+    data.trx.push(...baru.map(t => ({ ...t })));
+    if (u.value) for (const t of beda) Object.assign(ada.get(t.id), t, { ubah: Date.now() });
+    for (const a of akunAktif()) {
+      let nilai = a.awal || 0;
+      if (m.value === 'tetap') nilai += (dulu.get(a.id) ?? 0) - saldo(a);
+      else if (hasil.awal && dipakai.has(a.id)) nilai = awal[a.id] || 0;
+      if (nilai !== (a.awal || 0)) Object.assign(a, { awal: nilai, ubah: Date.now() });
     }
     simpan(); segarkan();
   });
