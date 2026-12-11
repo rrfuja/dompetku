@@ -183,6 +183,9 @@ function ubahTrx(t, b) {
 }
 
 // ---------- Saldo ----------
+// Akun induk dan sub-akunnya (satu tingkat)
+const induk = a => akunAktif().find(x => x.id === a.induk && x !== a);
+const subDari = a => akunAktif().filter(x => x !== a && induk(x) === a);
 function segarkan() {
   pakaiTema();
   if (!$('#saldo').hidden) gambarSaldo();
@@ -201,10 +204,13 @@ function ubahAkun(a) {
   const [ls, s] = isian('Saldo awal (sebelum transaksi di aplikasi ini)', a?.awal || 0);
   const [ll, l] = isian('Nama panggilan di chat (pisahkan koma)', (a?.alias || []).join(', '));
   const [li, ik] = isianIkon(a?.ikon);
-  dialog([ln, lg, ls, ll, li], () => {
+  const [lp, ind] = isian('Sub-akun dari (rekening aslinya)', (a && induk(a)?.id) || '',
+    [['', 'Bukan sub-akun'], ...akunAktif().filter(x => x !== a && !induk(x)).map(x => [x.id, `${ikonAkun(x)} ${x.nama}`])]);
+  lp.hidden = !!a && subDari(a).length > 0;
+  dialog([ln, lp, lg, ls, ll, li], () => {
     const nama = n.value.trim();
     if (!nama || kembar(akunAktif(), nama, a)) return alert('Nama wajib diisi dan tidak boleh sama'), false;
-    const baru = { nama, grup: g.value, ikon: ik.value.trim(), awal: Number(s.value.replace(/,\d{1,2}$/, '').replace(/[^\d-]/g, '')) || 0,
+    const baru = { nama, induk: ind.value, grup: g.value, ikon: ik.value.trim(), awal: Number(s.value.replace(/,\d{1,2}$/, '').replace(/[^\d-]/g, '')) || 0,
       alias: l.value.split(',').map(x => x.trim()).filter(Boolean), ubah: Date.now() };
     if (a) Object.assign(a, baru); else data.akun.push({ id: uid(), ...baru });
     simpan(); segarkan();
@@ -263,12 +269,21 @@ const baris = (ikon, nama, kanan, fn) => el('button', { type: 'button', classNam
 
 function gambarSaldo() {
   const total = akunAktif().reduce((s, a) => s + saldo(a), 0);
+  const barisAkun = a => {
+    const sub = subDari(a);
+    if (!sub.length) return baris(ikonAkun(a), a.nama, angkaEl(saldo(a)), () => ubahAkun(a));
+    return el('div', { className: 'induk' },
+      baris(ikonAkun(a), a.nama, angkaEl(sub.reduce((s, x) => s + saldo(x), saldo(a))), () => ubahAkun(a)),
+      el('div', { className: 'anak' },
+        baris('', 'Bagian utama', angkaEl(saldo(a)), () => ubahAkun(a)),
+        ...sub.map(x => baris('', x.nama, angkaEl(saldo(x)), () => ubahAkun(x)))));
+  };
   const bagian = grupAktif().map(g => {
-    const isi = akunAktif().filter(a => a.grup === g.nama);
+    const isi = akunAktif().filter(a => a.grup === g.nama && !induk(a));
     if (!isi.length) return null;
+    const jumlah = isi.flatMap(a => [a, ...subDari(a)]).reduce((s, a) => s + saldo(a), 0);
     return el('details', { open: true },
-      el('summary', {}, el('h2', {}, `${g.ikon} ${g.nama}`, angkaEl(isi.reduce((s, a) => s + saldo(a), 0)))),
-      ...isi.map(a => baris(ikonAkun(a), a.nama, angkaEl(saldo(a)), () => ubahAkun(a))));
+      el('summary', {}, el('h2', {}, `${g.ikon} ${g.nama}`, angkaEl(jumlah))), ...isi.map(barisAkun));
   });
   const riwayat = data.trx.filter(t => !t.hapus).sort((a, b) => b.tgl.localeCompare(a.tgl) || b.id.localeCompare(a.id)).slice(0, 30);
   $('#saldo').replaceChildren(el('div', { className: 'total' }, el('div', { textContent: 'Total semua pos' }), el('b', { textContent: rp(total) })),
@@ -282,7 +297,8 @@ let halaman = '', jenisKat = 'keluar';
 const buka = h => { halaman = h; gambarAtur(); $('main').scrollTop = 0; };
 const HALAMAN = {
   akun: ['👛', 'Akun & pos', () => [tombol('➕ Tambah akun', () => ubahAkun(), 'blok'),
-    ...akunAktif().map(a => baris(ikonAkun(a), a.nama, el('small', { textContent: a.grup }), () => ubahAkun(a)))]],
+    ...akunAktif().filter(a => !induk(a)).flatMap(a => [a, ...subDari(a)]).map(a =>
+      baris(ikonAkun(a), a.nama, el('small', { textContent: induk(a) ? 'sub ' + induk(a).nama : a.grup }), () => ubahAkun(a)))]],
   grup: ['📁', 'Kelompok akun', () => [tombol('➕ Tambah kelompok', () => ubahGrup(), 'blok'),
     ...grupAktif().map(g => baris(g.ikon, g.nama, el('small', { textContent: akunAktif().filter(a => a.grup === g.nama).length + ' akun' }), () => ubahGrup(g)))]],
   kategori: ['🏷️', 'Kategori & kata kunci', () => [
@@ -386,7 +402,11 @@ const isiData = [
 document.body.append(berkas, berkasCSV);
 
 // ---------- Navigasi ----------
+const bukaMenu = ya => { $('#menu').hidden = $('#tirai').hidden = !ya; };
+$('#burger').onclick = () => bukaMenu(true);
+$('#tirai').onclick = () => bukaMenu(false);
 document.querySelectorAll('nav button').forEach(n => n.onclick = () => {
+  bukaMenu(false);
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('aktif', x === n));
   for (const id of ['chat', 'saldo', 'atur']) $('#' + id).hidden = id !== n.dataset.tab;
   $('#kirim').hidden = n.dataset.tab !== 'chat';

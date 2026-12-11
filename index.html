@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1 id="judul">Dompetku</h1></header>
+<header><button type="button" id="burger" aria-label="Menu">☰</button><h1 id="judul">Dompetku</h1></header>
 <main>
   <section id="chat"><div id="pesan"></div></section>
   <section id="saldo" hidden></section>
@@ -20,10 +20,11 @@
   <textarea id="teks" rows="1" placeholder="25rb kopi gopay"></textarea>
   <button>Kirim</button>
 </form>
-<nav>
+<div id="tirai" hidden></div>
+<nav id="menu" hidden>
   <button data-tab="chat" class="aktif">💬 Chat</button>
   <button data-tab="saldo">👛 Saldo</button>
-  <button data-tab="atur">⚙️ Atur</button>
+  <button data-tab="atur">⚙️ Pengaturan</button>
 </nav>
 <dialog id="dlg"></dialog>
 <script src="parser.js"></script>

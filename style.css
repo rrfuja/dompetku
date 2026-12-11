@@ -12,9 +12,16 @@ input,select,textarea{width:100%;border:1px solid #ecd3df;border-radius:10px;pad
 #kirim{display:flex;gap:8px;padding:8px 12px;background:var(--kartu)}
 #kirim textarea{resize:none;max-height:120px}
 #kirim button{background:var(--utama);color:#fff}
-nav{display:flex;background:var(--kartu);border-top:1px solid var(--muda);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border-radius:0;color:var(--redup);padding:12px 0}
-nav .aktif{color:var(--utama);font-weight:700}
+header{display:flex;align-items:center;gap:12px}
+#burger{background:none;color:#fff;font-size:22px;padding:0 4px}
+#tirai{position:fixed;inset:0;background:#0006;z-index:1}
+#menu{position:fixed;top:0;bottom:0;left:max(0px,calc(50% - 300px));width:min(75vw,280px);background:var(--kartu);z-index:2;padding:18px 10px;display:flex;flex-direction:column;gap:6px}
+#menu button{background:none;text-align:left;padding:13px 14px}
+#menu .aktif{background:var(--muda);color:var(--utama);font-weight:700}
+#kirim{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.induk{margin-bottom:6px}
+.anak{margin-left:26px;border-left:3px solid var(--muda);padding-left:8px}
+.anak .baris{padding:8px 12px}
 .balon{padding:10px 12px;border-radius:14px;margin:6px 0;max-width:88%;width:fit-content;white-space:pre-wrap;overflow-wrap:anywhere}
 .saya{background:var(--utama);color:#fff;margin-left:auto}
 .app{background:var(--kartu);box-shadow:0 1px 3px #0001}
