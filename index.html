@@ -16,18 +16,24 @@
   <section id="beranda"></section>
   <section id="chat" hidden><div id="pesan"></div></section>
   <section id="saldo" hidden></section>
+  <section id="akun" hidden></section>
+  <section id="budget" hidden></section>
+  <section id="laporan" hidden></section>
   <section id="atur" hidden></section>
 </main>
 <form id="kirim" hidden>
   <textarea id="teks" rows="1" placeholder="25rb kopi gopay"></textarea>
   <button>Kirim</button>
 </form>
+<button type="button" id="tambah" aria-label="Tambah transaksi">＋</button>
 <div id="tirai" hidden></div>
 <nav id="menu" hidden>
   <div class="menu-atas"><b>Menu</b><button type="button" id="tutup" aria-label="Tutup">×</button></div>
   <button data-tab="beranda" class="aktif">🏠 Beranda</button>
   <button data-tab="chat">💬 Chat</button>
   <button data-tab="saldo">👛 Saldo</button>
+  <button data-tab="budget">🎯 Budget</button>
+  <button data-tab="laporan">📊 Laporan</button>
   <button data-tab="atur">⚙️ Pengaturan</button>
   <svg class="hiasan" viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
     <rect x="22" y="54" width="76" height="48" rx="10"/><path d="M22 68h76M72 76h26v14H72a7 7 0 0 1 0-14z"/><circle cx="76" cy="83" r="2"/>

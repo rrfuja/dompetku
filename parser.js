@@ -42,7 +42,9 @@ function baca(baris, akun, ingatan = {}, hariIni = new Date(), kategoriku = KATE
     .filter(x => x.n).sort((a, b) => b.n.length - a.n.length);
   const temu = [];
   for (const { n, id } of nama) {
-    const re = new RegExp(`(?<![\\p{L}\\d])${esc(n)}(?![\\p{L}\\d])`, 'u');
+    // "bsi 2 nov" = BSI tanggal 2 Nov, bukan akun "BSI 2"
+    const bukanTanggal = / \d+$/.test(n) ? `(?!\\s*(?:(?:-|,|s/d|sd|sampai|dan)\\s*\\d{1,2}\\s*)?(?:${BULAN.join('|')}))` : '';
+    const re = new RegExp(`(?<![\\p{L}\\d])${esc(n)}(?![\\p{L}\\d])${bukanTanggal}`, 'u');
     let m;
     while ((m = re.exec(s))) {
       const sebelum = s.slice(0, m.index).trim().split(' ').pop();
@@ -222,7 +224,7 @@ function bacaLama([kepala, ...isi], akun) {
     if (nominal < 0) { [dari, ke] = [ke, dari]; nominal = -nominal; }
     const jenis = dari && ke ? 'transfer' : dari ? 'keluar' : 'masuk';
     const utama = ambil('category'), sub = ambil('sub-category');
-    trx.push({ id: 'lama-' + (ambil('uid') || ambil('id')), ubah: 1, tgl, jenis, nominal,
+    trx.push({ id: 'lama-' + (ambil('uid') || ambil('id')), ubah: 1, tgl, jam: ambil('time') && ambil('time').padStart(4, '0'), jenis, nominal,
       dari: idAkun(dari), ke: idAkun(ke), kategori: (jenis === 'transfer' ? sub : utama) || utama,
       sub: jenis === 'transfer' ? '' : sub, catatan: [ambil('note'), ambil('payee/payer')].filter(Boolean).join(' · ') });
   });

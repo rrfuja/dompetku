@@ -72,3 +72,59 @@ label input,label select{margin-top:3px;color:var(--teks);font-size:14px}
 .ikon-pilih{display:flex;flex-wrap:wrap;gap:4px;max-height:86px;overflow-y:auto;margin-bottom:10px}
 .ikon-pilih button{padding:4px 7px}
 fieldset{border:1.5px solid var(--garis);border-radius:16px;padding:10px;margin-bottom:8px}
+#tambah{position:fixed;right:max(16px,calc(50% - 284px));bottom:calc(18px + env(safe-area-inset-bottom));width:50px;height:50px;padding:0;border-radius:50%;background:var(--utama);color:#fff;font-size:24px;box-shadow:0 6px 18px #8a3a5840}
+main{padding-bottom:80px}
+.segmen{display:flex;gap:4px;background:var(--muda);border-radius:999px;padding:3px;margin-bottom:10px}
+.segmen button{flex:1;background:none;color:var(--redup);padding:6px}
+.segmen button.pilih{background:var(--kartu);color:var(--utama);box-shadow:var(--bayang);font-weight:600}
+.kepala-form{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.kepala-form b{font:700 17px var(--judul)}
+.bulatan{width:32px;height:32px;padding:0;flex:none;font-size:17px}
+.nominal{display:flex;align-items:center;gap:8px;background:var(--kartu);border-radius:18px;padding:6px 16px;margin-bottom:8px}
+.nominal span{font-weight:600;color:var(--redup)}
+.nominal .besar{border:0;background:none;text-align:right;font:700 28px var(--judul);padding:4px 0;outline:0}
+.tanggal{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.tanggal input{text-align:center}
+.chip{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:152px;overflow-y:auto;margin-bottom:10px}
+.chip button{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--kartu);border:1.5px solid transparent;border-radius:14px;padding:6px 2px;min-width:0}
+.chip button.pilih{border-color:var(--utama);background:var(--muda)}
+.chip i{font-style:normal;font-size:19px}
+.chip span{font-size:10.5px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}
+.dua{display:flex;gap:8px}
+.dua label{flex:1;min-width:0}
+.bawah{display:flex;gap:8px;position:sticky;bottom:-16px;background:var(--latar);padding:8px 0 4px}
+.bawah button{flex:1;padding:10px}
+.info{display:block;min-height:4px}
+.atas{margin:0 0 10px;justify-content:space-between}
+.kanan{text-align:right;flex:none}
+.plus{color:#2e8b62}
+.baris small{display:block}
+.gulir{overflow-x:auto}
+.gulir button{white-space:nowrap}
+.tekan{display:block;width:100%;text-align:left;border-radius:22px}
+.pos .judul{display:flex;align-items:center;gap:10px;width:100%;background:none;padding:0;border-radius:0;text-align:left;font-weight:400}
+.pos .nama{flex:1;min-width:0}
+.pos small{display:block}
+.rel{height:5px;background:var(--muda);border-radius:4px;margin:8px 0 4px}
+.rel .batang{margin:0}
+.batang.lebih{background:#c0392b}
+.status{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.status button{padding:5px 12px;font-size:12.5px;flex:none}
+.pos .angka3{grid-template-columns:repeat(2,1fr)}
+#budget .angka3{grid-template-columns:repeat(2,1fr)}
+.cek{margin:4px 0 10px}
+.cek div{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.potongan{margin-bottom:8px}
+.potong{display:flex;gap:6px;align-items:center;margin-top:6px}
+.potong input:first-child{flex:3;min-width:0}
+.potong input:nth-child(2){flex:2;min-width:0}
+.potongan .blok{margin:6px 0 0}
+.bersih{display:block;margin:0 4px 8px;font-weight:600}
+.bersih:empty{display:none}
+.saring{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.saring label{min-width:0}
+.saring .lebar{grid-column:1/-1}
+.grafik{display:flex;align-items:flex-end;gap:4px}
+.grafik div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.grafik span{width:100%;max-width:26px;background:var(--utama);border-radius:5px 5px 0 0}
+.grafik small{font-size:9.5px;white-space:nowrap}
