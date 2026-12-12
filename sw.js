@@ -1,5 +1,5 @@
 // Ambil versi terbaru kalau online, pakai simpanan kalau offline
-const CACHE = 'dompetku-2';
+const CACHE = 'dompetku-3';
 const FILE = ['./', 'index.html', 'style.css', 'parser.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

@@ -128,3 +128,19 @@ main{padding-bottom:80px}
 .grafik div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
 .grafik span{width:100%;max-width:26px;background:var(--utama);border-radius:5px 5px 0 0}
 .grafik small{font-size:9.5px;white-space:nowrap}
+
+.kalkulator{display:flex;gap:6px;margin:0 0 8px}
+.kalkulator button{flex:1;padding:6px 0;font-size:16px}
+.pilbox{margin-bottom:10px}
+.pilbox small,.saran small{display:block;color:var(--redup)}
+.pilwrap{display:flex;flex-wrap:wrap;gap:6px;max-height:112px;overflow-y:auto;margin-top:4px;padding:2px}
+.pil{display:inline-flex;align-items:center;gap:5px;background:var(--kartu);border:1.5px solid transparent;padding:5px 11px;font-size:12.5px;font-weight:400;max-width:100%}
+.pil span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pil.pilih{border-color:var(--utama);background:var(--muda);font-weight:600}
+.pil i{font-style:normal;font-size:15px}
+.pil.kecil{font-size:12px;padding:4px 10px}
+.saran{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 10px}
+.saran small{width:100%}
+.tambah-baru{display:flex;gap:6px;align-items:center;margin-top:6px}
+.tambah-baru input{min-width:0}
+.tambah-baru .mini{width:58px;flex:none;text-align:center}
