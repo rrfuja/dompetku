@@ -134,7 +134,7 @@ function baca(baris, akun, ingatan = {}, hariIni = new Date(), kategoriku = KATE
     .replace(/\s+/g, ' ').trim();
 
   // 5. Penanda eksplisit: "subkategori X", "kategori X", "payee X", "catatan X"
-  const MARKER = /(?<![\p{L}\d])(sub[\s-]*kategori|subkat|kategori|payee|toko|merchant|penjual|pembayar|payer|catatan|keterangan|note)(?![\p{L}\d])/giu;
+  const MARKER = /(?<![\p{L}\d])(sub[\s-]*kategori|subkat|kategori|payee|toko|merchant|penjual|pembayar|payer|penerima|pengirim|sumber|catatan|keterangan|note)(?![\p{L}\d])/giu;
   const bagian = { bebas: '', sub: '', kategori: '', payee: '', catatan: '' };
   const kunciDari = w => /^sub/i.test(w) ? 'sub' : /^kategori/i.test(w) ? 'kategori' : /^(catatan|keterangan|note)/i.test(w) ? 'catatan' : 'payee';
   let kunci = 'bebas', akhir = 0;

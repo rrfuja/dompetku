@@ -1,2 +1,2 @@
-{"name":"Dompetku","short_name":"Dompetku","start_url":"./","scope":"./","display":"standalone","background_color":"#fff8fb","theme_color":"#e8639b",
-"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{"name":"Dompetku","short_name":"Dompetku","start_url":"./","scope":"./","display":"standalone","background_color":"#eef7f1","theme_color":"#3a9475",
+"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
