@@ -194,15 +194,26 @@ $('#teks').onkeydown = e => {
 };
 
 // ---------- Dialog ----------
+let judulBerikut = '';
+const judulDialog = t => { judulBerikut = t; };
+// Kepala dialog: ✓ simpan di kiri, 🗑 hapus (kalau ada) dan × tutup di kanan
+function kepalaDialog(judul, { simpan, hapus }) {
+  const d = $('#dlg');
+  return el('div', { className: 'kepala-form' },
+    tombol('✓', simpan, 'bulatan utama simpan-ikon'), el('b', { textContent: judul }),
+    el('div', { className: 'kanan-form' }, hapus ? tombol('🗑', hapus, 'bulatan hapus-ikon') : '', tombol('×', () => d.close(), 'bulatan')));
+}
 function dialog(isi, onSimpan, onHapus) {
   const d = $('#dlg');
-  const f = el('form', { method: 'dialog' }, ...isi, el('div', { className: 'aksi' },
-    el('button', { className: 'utama', textContent: 'Simpan' }),
-    tombol('Tutup', () => d.close()),
-    onHapus && tombol('Hapus', () => { if (confirm('Yakin dihapus?')) { onHapus(); d.close(); } })));
+  let judul = judulBerikut; judulBerikut = '';
+  if (isi[0]?.tagName === 'H2') { judul = isi[0].textContent; isi = isi.slice(1); }
+  const f = el('form', { method: 'dialog' });
+  f.append(kepalaDialog(judul || 'Isi data', { simpan: () => f.requestSubmit(),
+    hapus: onHapus && (() => { if (confirm('Yakin dihapus?')) { onHapus(); d.close(); } }) }), ...isi);
   f.onsubmit = e => { e.preventDefault(); if (onSimpan() !== false) d.close(); };
   d.replaceChildren(f);
   d.showModal();
+  document.activeElement?.blur?.();
 }
 function isian(label, nilai, opsi) {
   const i = opsi ? el('select', {}, ...opsi.map(([v, t]) => el('option', { value: v, textContent: t }))) : el('input');
@@ -283,7 +294,7 @@ const pakaiHitung = (daftar, kunci) => {
 function buatCombo({ label, nilai, opsi, placeholder, hias = () => '' }) {
   const input = el('input', { value: nilai || '', placeholder, autocomplete: 'off', ariaLabel: label });
   const daftar = el('div', { className: 'opsi-daftar', hidden: true });
-  const panah = tombol('▾', () => (daftar.hidden ? buka() : tutup()), 'panah');
+  const panah = tombol('▾', () => (daftar.hidden ? buka() : tutup()), 'combo-panah');
   panah.setAttribute('aria-label', 'Tampilkan pilihan');
   let semuaDulu = false;
   const isi = () => {
@@ -421,6 +432,10 @@ function formTrx(t, b, awal = {}) {
   };
   gambar();
 
+  const hapusTrx = () => {
+    if (!confirm('Yakin dihapus?')) return;
+    Object.assign(t, { hapus: true, ubah: Date.now() }); simpan(); if (b) kartu(t, b); segarkan(); d.close();
+  };
   const info = el('small', { className: 'info' });
   const simpanForm = lagi => {
     if (hitungRumus(nominal.value) === null && nominal.value.trim()) return alert('Rumus nominal belum benar');
@@ -450,16 +465,11 @@ function formTrx(t, b, awal = {}) {
     info.textContent = '✅ Tersimpan. Lanjut isi berikutnya.';
   };
   const f = el('form', {},
-    el('div', { className: 'kepala-form' }, tombol('✓', () => simpanForm(false), 'bulatan utama simpan-ikon'),
-      el('b', { textContent: baru ? 'Catat transaksi' : 'Ubah transaksi' }), tombol('×', () => d.close(), 'bulatan')),
+    kepalaDialog(baru ? 'Catat transaksi' : 'Ubah transaksi', { simpan: () => simpanForm(false), hapus: baru ? null : hapusTrx }),
     tab, el('div', { className: 'nominal' }, el('span', { textContent: 'Rp' }), nominal), hasilRumus, bersih,
     el('div', { className: 'tanggal' }, tombol('‹', () => geserTgl(-1), 'bulatan'), tgl, tombol('›', () => geserTgl(1), 'bulatan')),
     pilihan, subKotak, el('div', { className: 'dua' }, ld, lk), ll, lp, potongan.kotak, lf, infoPindah, payeeCombo.kotak, catatanCombo.kotak, info,
-    baru ? el('div', { className: 'bawah' }, tombol('Simpan & tambah lagi', () => simpanForm(true)))
-      : el('div', { className: 'bawah' }, tombol('Hapus transaksi', () => {
-        if (!confirm('Yakin dihapus?')) return;
-        Object.assign(t, { hapus: true, ubah: Date.now() }); simpan(); if (b) kartu(t, b); segarkan(); d.close();
-      })),
+    baru ? el('div', { className: 'bawah' }, tombol('Simpan & tambah lagi', () => simpanForm(true))) : '',
     keypad);
   f.onsubmit = e => { e.preventDefault(); simpanForm(false); };
   f.addEventListener('focusin', e => { if (e.target !== nominal) keypad.hidden = true; });
@@ -571,6 +581,7 @@ function ubahAkun(a) {
   const [lp, ind] = isian('Sub-akun dari (rekening aslinya)', (a && induk(a)?.id) || '',
     [['', 'Bukan sub-akun'], ...akunAktif().filter(x => x !== a && !induk(x)).map(x => [x.id, `${ikonAkun(x)} ${x.nama}`])]);
   lp.hidden = !!a && subDari(a).length > 0;
+  judulDialog('Akun');
   dialog([ln, lp, lg, ls, ll, li], () => {
     const nama = n.value.trim();
     if (!nama || kembar(akunAktif(), nama, a)) return alert('Nama wajib diisi dan tidak boleh sama'), false;
@@ -585,6 +596,7 @@ function ubahGrup(g) {
   const [ln, n] = isian('Nama kelompok', g?.nama);
   const [li, ik] = isianIkon(g?.ikon || '📁');
   const [lb, bb] = isian('Dihitung sebagai uang bebasku?', g && !bebasGrup(g) ? 'tidak' : '', [['', 'Ya'], ['tidak', 'Tidak (titipan, utang, dll.)']]);
+  judulDialog('Kelompok akun');
   dialog([ln, lb, li], () => {
     const nama = n.value.trim();
     if (!nama || kembar(grupAktif(), nama, g)) return alert('Nama wajib diisi dan tidak boleh sama'), false;
@@ -606,6 +618,7 @@ function ubahKategori(jenis, k) {
   const [ls, s] = isian('Tampilan', k?.sembunyi ? 'ya' : '', [['', 'Dipakai'], ['ya', 'Disembunyikan']]);
   const [li, ik] = isianIkon(k?.ikon || '🏷️', n);
   const terakhir = () => k && !k.sembunyi && katTampil(jenis).length === 1;
+  judulDialog('Kategori');
   dialog([ln, lk, ls, li], () => {
     const nama = n.value.trim();
     if (!nama || kembar(katAktif(jenis), nama, k)) return alert('Nama wajib diisi dan tidak boleh sama'), false;
@@ -639,6 +652,7 @@ function ubahSub(x, jenisAwal = 'keluar', kategoriAwal) {
   const [ls, sem] = isian('Tampilan', x?.sembunyi ? 'ya' : '', [['', 'Dipakai'], ['ya', 'Disembunyikan']]);
   const [li, ik] = isianIkon(x?.ikon || ikonKat(jenis, kat.value), n);
   const dipakai = () => x && data.trx.some(t => !t.hapus && t.jenis === jenis && t.kategori === x.kategori && t.sub === x.nama);
+  judulDialog('Subkategori');
   dialog([ln, lk, ls, li], () => {
     const nama = n.value.trim();
     if (!nama || subAktif().some(y => y !== x && y.jenis === jenis && y.kategori === kat.value && y.nama.toLowerCase() === nama.toLowerCase()))
@@ -658,6 +672,7 @@ function ubahSub(x, jenisAwal = 'keluar', kategoriAwal) {
 function ubahPayee(p) {
   const [ln, n] = isian('Nama (toko, marketplace, atau orang)', p?.nama);
   const [li, ik] = isianIkon(p?.ikon || (p ? ikonPayee(p.nama) : ''), n);
+  judulDialog('Payee');
   dialog([ln, li], () => {
     const nama = n.value.trim();
     if (!nama || payeeAktif().some(y => y !== p && y.nama.toLowerCase() === nama.toLowerCase())) return alert('Nama wajib diisi dan tidak boleh sama'), false;
@@ -708,18 +723,46 @@ function susun(daftar) {
   daftar.forEach((x, i) => Object.assign(x, { urut: i, ubah: Date.now() }));
   simpan(); segarkan();
 }
-// Baris dengan tombol naik/turun di antara saudaranya
-function barisUrut(x, saudara, ubah, kelas = '') {
-  const i = saudara.indexOf(x);
-  const geser = (arah, label) => {
-    const b = tombol(label, () => { const d = [...saudara]; [d[i], d[i + arah]] = [d[i + arah], d[i]]; susun(d); }, 'panah');
-    b.disabled = !saudara[i + arah];
-    b.ariaLabel = `${arah < 0 ? 'Naikkan' : 'Turunkan'} ${x.nama}`;
-    return b;
+// Baris yang bisa digeser (tahan pegangan ⠿ lalu seret), atau pakai panah atas/bawah di keyboard.
+// 'anak' ikut berpindah bersama barisnya (mis. sub-akun).
+function barisUrut(x, saudara, ubah, kelas = '', anak = []) {
+  const unit = el('div', { className: 'unit' });
+  unit._kel = saudara; unit._obj = x;
+  const pegangan = el('button', { type: 'button', className: 'pegangan', textContent: '⠿', title: 'Tahan lalu geser' });
+  pegangan.ariaLabel = `Geser ${x.nama}`;
+  const urutan = () => [...unit.parentNode.children].filter(c => c._kel === saudara).map(c => c._obj);
+  pegangan.onpointerdown = e => {
+    e.preventDefault();
+    unit.classList.add('seret');
+    const gulir = $('main');
+    const pindah = y => {
+      const lain = [...unit.parentNode.children].filter(c => c._kel === saudara && c !== unit);
+      const sasaran = lain.find(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+      if (sasaran) { if (sasaran !== unit.nextElementSibling) unit.parentNode.insertBefore(unit, sasaran); }
+      else if (lain.length) { const akhir = lain[lain.length - 1]; if (akhir.nextElementSibling !== unit) akhir.after(unit); }
+    };
+    const gerak = ev => {
+      pindah(ev.clientY);
+      const r = gulir.getBoundingClientRect();
+      if (ev.clientY < r.top + 70) gulir.scrollTop -= 14; else if (ev.clientY > r.bottom - 70) gulir.scrollTop += 14;
+    };
+    const selesai = () => {
+      for (const [n, f] of [['pointermove', gerak], ['pointerup', selesai], ['pointercancel', selesai]]) document.removeEventListener(n, f);
+      unit.classList.remove('seret');
+      const baru = urutan();
+      if (baru.some((o, i) => o !== saudara[i])) susun(baru);
+    };
+    for (const [n, f] of [['pointermove', gerak], ['pointerup', selesai], ['pointercancel', selesai]]) document.addEventListener(n, f);
   };
-  return el('div', { className: 'urut ' + kelas },
-    baris(x.awal === undefined ? x.ikon : ikonAkun(x), x.nama, null, () => ubah(x)),
-    geser(-1, '▲'), geser(1, '▼'));
+  pegangan.onkeydown = e => {
+    const i = saudara.indexOf(x), arah = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!arah || !saudara[i + arah]) return;
+    e.preventDefault();
+    const d = [...saudara]; [d[i], d[i + arah]] = [d[i + arah], d[i]]; susun(d);
+  };
+  unit.append(el('div', { className: 'urut ' + kelas },
+    baris(x.awal === undefined ? x.ikon : ikonAkun(x), x.nama, null, () => ubah(x)), pegangan), ...anak);
+  return unit;
 }
 let halaman = '', jenisKat = 'keluar';
 const buka = h => { halaman = h; gambarAtur(); $('main').scrollTop = 0; };
@@ -728,12 +771,12 @@ const HALAMAN = {
     const isi = [tombol('➕ Tambah akun', () => ubahAkun(), 'blok'), tombol('🔤 Urutkan semua A–Z', () => {
       if (!confirm('Urutan akun diganti jadi A–Z?')) return;
       susun([...akunAktif()].sort((a, b) => a.nama.localeCompare(b.nama, 'id')));
-    }, 'blok'), el('p', {}, el('small', { textContent: 'Pakai ▲ ▼ untuk mengatur posisi. Sub-akun diatur di dalam induknya.' }))];
+    }, 'blok'), el('p', {}, el('small', { textContent: 'Tahan ⠿ di kanan lalu geser untuk mengatur posisi. Sub-akun diatur di dalam induknya.' }))];
     for (const g of grupAktif()) {
       const utama = akunAktif().filter(a => a.grup === g.nama && !induk(a));
       if (!utama.length) continue;
-      isi.push(el('h2', { textContent: `${g.ikon} ${g.nama}` }), el('div', { className: 'kartu daftar' }, ...utama.flatMap(a => [
-        barisUrut(a, utama, ubahAkun), ...subDari(a).map(x => barisUrut(x, subDari(a), ubahAkun, 'sub'))])));
+      isi.push(el('h2', { textContent: `${g.ikon} ${g.nama}` }), el('div', { className: 'kartu daftar' }, ...utama.map(a =>
+        barisUrut(a, utama, ubahAkun, '', subDari(a).map(x => barisUrut(x, subDari(a), ubahAkun, 'sub'))))));
     }
     return isi;
   }],
@@ -790,6 +833,7 @@ function ubahSumber(x) {
   const [lj, j] = isian('THP (acuan pos di Budget)', x?.jumlah ? teksAngka(x.jumlah) : ''); j.inputMode = 'decimal';
   const [la, ak] = isian('Masuk ke akun', x?.akun || '', [['', 'Belum dipilih'], ...akunAktif().map(a => [a.id, `${ikonAkun(a)} ${a.nama}`])]);
   const atur = (daftar, utama) => { data.setelan = { ...data.setelan, sumber: daftar, utama, gajian: 0, ubah: Date.now() }; simpan(); segarkan(); };
+  judulDialog('Sumber pendapatan');
   dialog([ln, lt, lj, la, lu], () => {
     const nama = n.value.trim();
     if (!nama) return alert('Nama wajib diisi'), false;
@@ -939,6 +983,7 @@ function ubahPos(x, idSumber) {
   };
   for (const i of [tipe, cara, sb, nilai]) i.oninput = sesuaikan;
   sesuaikan();
+  judulDialog('Pos budget');
   dialog([ln, ls, lt, ld, lw, lk, lb, lg, lc, lv, hasil, li], () => {
     const n = Math.abs(keAngka(nilai.value));
     if (!nama.value.trim() || !n) return alert('Nama dan nilai wajib diisi'), false;
@@ -1256,6 +1301,7 @@ berkasCSV.onchange = async () => {
   const [lu, u] = isian('Data yang sudah ada tapi isinya beda', 'ya', [['ya', 'Perbarui dengan isi file'], ['', 'Biarkan']]);
   lu.hidden = !beda.length;
   const manual = data.trx.some(t => !t.hapus && !t.id.startsWith('lama-'));
+  judulDialog('Impor data');
   dialog([el('p', { textContent: `${baru.length} transaksi baru, ${beda.length} berbeda.` +
     (akunBaru.length ? `\nAkun baru: ${akunBaru.map(a => a.nama).join(', ')}` : '') + lewat +
     (hasil.awal && manual ? '\nPerhatian: transaksi yang sudah kamu ketik di sini ikut dihitung. Cek jangan sampai dobel.' : ''),
