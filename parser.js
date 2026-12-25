@@ -246,7 +246,7 @@ function gabung(a, b) {
 }
 
 // ---------- CSV ----------
-const KOLOM = ['Tanggal', 'Jenis', 'Nominal', 'Dari', 'Ke', 'Kategori', 'Catatan', 'Biaya Admin', 'ID', 'Payee', 'Via', 'Utang'];
+const KOLOM = ['Tanggal', 'Jenis', 'Nominal', 'Dari', 'Ke', 'Kategori', 'Catatan', 'Biaya Admin', 'ID', 'Payee', 'Via', 'Utang', 'Peran'];
 
 function pecahCSV(teks) {
   teks = teks.replace(/^﻿/, '');
@@ -331,7 +331,7 @@ function bacaCSV(teks, akun) {
   const cari = (...n) => judul.findIndex(x => n.includes(x));
   const k = { tgl: cari('tanggal', 'date'), jenis: cari('jenis', 'type'), nominal: cari('nominal', 'amount'),
     dari: cari('dari', 'from', 'account', 'akun'), ke: cari('ke', 'to'), kat: cari('kategori', 'category'),
-    cat: cari('catatan', 'note'), payee: cari('payee', 'penerima'), via: cari('via'), utang: cari('utang'), fee: cari('biaya admin', 'fee'), id: cari('id') };
+    cat: cari('catatan', 'note'), payee: cari('payee', 'penerima'), via: cari('via'), utang: cari('utang'), peran: cari('peran'), fee: cari('biaya admin', 'fee'), id: cari('id') };
   const kurang = ['tgl', 'jenis', 'nominal', 'dari'].filter(x => k[x] < 0);
   if (kurang.length) throw new Error('Kolom tidak ditemukan. Samakan judul kolom dengan template.');
   const trx = [], akunBaru = [], gagal = [], hitung = {};
@@ -362,7 +362,7 @@ function bacaCSV(teks, akun) {
     const kunci = [tgl, jenis, nominal, dari, ke, kategori, catatan].join('|').toLowerCase();
     hitung[kunci] = (hitung[kunci] || 0) + 1;
     const id = ambil('id') || `csv-${kunci}-${hitung[kunci]}`;
-    trx.push({ id, ubah: 1, tgl, jenis, nominal, dari: idAkun(dari), ke: idAkun(ke), kategori, sub: jenis === 'transfer' ? '' : sub, catatan, payee: ambil('payee'), ...(ambil('utang') ? { utangNama: ambil('utang') } : {}), ...(jenis === 'transfer' && ambil('via') ? { via: ambil('via') } : {}) });
+    trx.push({ id, ubah: 1, tgl, jenis, nominal, dari: idAkun(dari), ke: idAkun(ke), kategori, sub: jenis === 'transfer' ? '' : sub, catatan, payee: ambil('payee'), ...(ambil('utang') ? { utangNama: ambil('utang'), ...(['pinjam', 'bayar', 'abaikan'].includes(ambil('peran')) ? { peran: ambil('peran') } : {}) } : {}), ...(jenis === 'transfer' && ambil('via') ? { via: ambil('via') } : {}) });
     const fee = angkaCSV(ambil('fee'));
     if (fee && jenis === 'transfer') trx.push({ id: id + '-fee', ubah: 1, tgl, jenis: 'keluar', nominal: fee,
       dari: idAkun(dari), ke: null, kategori: 'Fee', catatan: 'Biaya transfer' });

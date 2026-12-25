@@ -103,15 +103,15 @@ const namaUtang = id => data.utang.find(x => x.id === id)?.nama || '';
 // Rekap satu buku: piutang = pengeluaran (talangan) lalu dicicil lewat pemasukan; utang = kebalikannya
 function rekapUtang(b) {
   const pinjam = b.arah === 'utang' ? 'masuk' : 'keluar';
-  const trx = data.trx.filter(t => !t.hapus && t.utang === b.id).sort(urutWaktu);
-  let total = 0, bayar = 0; const pihak = {};
+  const trx = data.trx.filter(t => !t.hapus && t.utang === b.id && t.peran !== 'abaikan').sort(urutWaktu);
+  let total = duaDesimal(b.awal || 0), bayar = 0; const pihak = {};
   const baris = trx.map(t => {
-    const p = t.jenis === pinjam;
+    const p = t.peran === 'pinjam' ? true : t.peran === 'bayar' ? false : t.jenis === pinjam;
     if (p) total = duaDesimal(total + t.nominal);
     else { bayar = duaDesimal(bayar + t.nominal); const k = t.payee || '(tanpa nama)'; pihak[k] = duaDesimal((pihak[k] || 0) + t.nominal); }
     return { t, pinjam: p, sisa: duaDesimal(total - bayar) };
   });
-  return { trx, baris, total, bayar, sisa: duaDesimal(total - bayar), pihak };
+  return { awal: duaDesimal(b.awal || 0), trx, baris, total, bayar, sisa: duaDesimal(total - bayar), pihak };
 }
 const PAYEE_UMUM = ['Shopee', 'Tokopedia', 'Lazada', 'TikTok Shop', 'Blibli', 'Bukalapak', 'Indomaret', 'Alfamart'];
 const ikonBawaanPayee = nama => sarankanIkon(nama)[0] || '👤';
@@ -445,8 +445,11 @@ function formTrx(t, b, awal = {}) {
     if (!ada) data.utang.push(b);
     simpan();
     utangSel.append(el('option', { value: b.id, textContent: `🤝 ${b.nama}` }));
-    utangSel.value = b.id;
+    utangSel.value = b.id; utangSel.dispatchEvent(new Event('change'));
   };
+  const [lr, peranSel] = isian('Peran di buku ini', v.peran || '', [['', 'Otomatis (transfer = pembayaran)'], ['pinjam', 'Talangan / pinjaman'], ['bayar', 'Pembayaran'], ['abaikan', 'Abaikan (cuma pindah akun)']]);
+  const tampilPeran = () => { lr.hidden = !utangSel.value || utangSel.value === '__baru'; };
+  utangSel.addEventListener('change', tampilPeran); tampilPeran();
   const catatanCombo = buatCombo({ label: 'Catatan', nilai: v.catatan, placeholder: 'opsional',
     opsi: () => {
       const h = new Map();
@@ -514,11 +517,11 @@ function formTrx(t, b, awal = {}) {
     if (payeeFix && !payeeAktif().some(x => x.nama === payeeFix)) data.payee.push({ id: uid(), nama: payeeFix, ikon: ikonBawaanPayee(payeeFix), ubah: Date.now() });
     const catatan = catatanCombo.input.value.trim();
     const isi = { nominal: n, kotor: daftarPotongan.length ? kotor : 0, potongan: daftarPotongan, jenis, dari: jenis === 'masuk' ? null : dari.value, ke: jenis === 'keluar' ? null : ke.value,
-      kategori, sub: jenis === 'transfer' ? '' : subPilih, payee: payeeFix || '', via: jenis === 'transfer' ? viaCombo.input.value.trim() : '', utang: utangSel.value, tgl: tgl.value, catatan, ubah: Date.now() };
+      kategori, sub: jenis === 'transfer' ? '' : subPilih, payee: payeeFix || '', via: jenis === 'transfer' ? viaCombo.input.value.trim() : '', utang: utangSel.value, peran: utangSel.value ? peranSel.value : '', tgl: tgl.value, catatan, ubah: Date.now() };
     if (baru && jenis === 'transfer') {
       const biaya = Math.abs(keAngka(fee.value));
       const legs = susunPindah({ nominal: n, dari: dari.value, via: isi.via, ke: ke.value, biaya, tgl: tgl.value, catatan });
-      for (const x of legs) { if (x.jenis === 'transfer') { x.kategori = kategori; x.utang = utangSel.value; } x.payee = payeeFix || ''; }
+      for (const x of legs) { if (x.jenis === 'transfer') { x.kategori = kategori; x.utang = utangSel.value; x.peran = utangSel.value ? peranSel.value : ''; } x.payee = payeeFix || ''; }
       data.trx.push(...legs);
     } else if (baru) data.trx.push({ ...isi, id: uid(), jam: jamIni() });
     else Object.assign(t, isi);
@@ -532,7 +535,7 @@ function formTrx(t, b, awal = {}) {
     kepalaDialog(baru ? 'Catat transaksi' : 'Ubah transaksi', { simpan: () => simpanForm(false), hapus: baru ? null : hapusTrx }),
     tab, el('div', { className: 'nominal' }, el('span', { textContent: 'Rp' }), nominal), hasilRumus, bersih,
     el('div', { className: 'tanggal' }, tombol('‹', () => geserTgl(-1), 'bulatan'), tgl, tombol('›', () => geserTgl(1), 'bulatan')),
-    pilihan, subKotak, el('div', { className: 'dua' }, ld, lk), viaCombo.kotak, potongan.kotak, lf, infoPindah, payeeCombo.kotak, lu, catatanCombo.kotak, info,
+    pilihan, subKotak, el('div', { className: 'dua' }, ld, lk), viaCombo.kotak, potongan.kotak, lf, infoPindah, payeeCombo.kotak, lu, lr, catatanCombo.kotak, info,
     baru ? el('div', { className: 'bawah' }, tombol('Simpan & tambah lagi', () => simpanForm(true))) : '',
     keypad);
   f.onsubmit = e => { e.preventDefault(); simpanForm(false); };
@@ -1358,11 +1361,12 @@ function ubahUtang(b) {
   const [ln, n] = isian('Nama buku', b?.nama);
   const [la, arah] = isian('Jenis', b?.arah || 'piutang', [['piutang', 'Piutang: orang lain berutang padaku'], ['utang', 'Utang: aku berutang ke orang lain']]);
   const [lp, pihak] = isian('Pihak terkait (opsional)', b?.pihak); pihak.placeholder = 'mis. Ortu dan Kakak';
+  const [lw, awal] = isian('Total piutang / utang awal (di luar transaksi yang dicatat, opsional)', b?.awal ? teksUang(b.awal) : ''); awal.inputMode = 'decimal'; awal.placeholder = '0'; uang(awal);
   judulDialog('Buku utang-piutang');
-  dialog([ln, la, lp, el('p', {}, el('small', { textContent: 'Piutang: pengeluaran yang ditandai dihitung sebagai talangan, pemasukan sebagai pembayaran. Utang kebalikannya.' }))], () => {
+  dialog([ln, la, lp, lw, el('p', {}, el('small', { textContent: 'Angka awal ditambahkan ke total, lalu transaksi yang ditandai ikut menambah atau mengurangi. Piutang: pengeluaran yang ditandai dihitung sebagai talangan, pemasukan sebagai pembayaran. Utang kebalikannya.' }))], () => {
     const nama = n.value.trim();
     if (!nama || utangAktif().some(x => x !== b && x.nama.toLowerCase() === nama.toLowerCase())) return alert('Nama wajib diisi dan tidak boleh sama'), false;
-    const isi = { nama, arah: arah.value, pihak: pihak.value.trim(), ubah: Date.now() };
+    const isi = { nama, arah: arah.value, pihak: pihak.value.trim(), awal: Math.abs(keAngka(awal.value)), ubah: Date.now() };
     if (b) Object.assign(b, isi); else { data.utang.push(b = { id: uid(), ...isi }); utangDilihat = b.id; }
     simpan(); segarkan();
   }, b && (() => {
@@ -1401,6 +1405,7 @@ function strukUtang(b) {
   const label = b.arah === 'utang' ? ['Pinjaman diterima', 'Dibayar'] : ['Talangan', 'Dibayar'];
   const baris = [tengah('DOMPETKU'), tengah(b.arah === 'utang' ? 'REKAP UTANG' : 'REKAP PIUTANG'), '', b.nama, ...(b.pihak ? [`Pihak: ${b.pihak}`] : []), `Per ${tglPendek(hariIni())}`, garis];
   baris.push(label[0].toUpperCase());
+  if (r.awal) baris.push(kolom(' Saldo awal', duit(r.awal)));
   for (const x of r.baris.filter(x => x.pinjam)) baris.push(kolom(` ${x.t.tgl.slice(8)}/${x.t.tgl.slice(5, 7)} ${x.t.payee || x.t.catatan || x.t.kategori}`, duit(x.t.nominal)));
   baris.push(garis, 'PEMBAYARAN');
   const bayar = r.baris.filter(x => !x.pinjam);
@@ -1477,7 +1482,8 @@ function gambarUtang() {
       el('div', { className: 'atas' }, el('b', { textContent: (x.pinjam ? (b.arah === 'utang' ? 'Pinjaman ' : 'Talangan ') : 'Pembayaran ') + rp(x.t.nominal) }), el('small', { textContent: tglPendek(x.t.tgl) })),
       el('small', { textContent: [x.t.payee && `${ikonPayee(x.t.payee)} ${x.t.payee}`, x.t.catatan, x.t.jenis === 'transfer' ? tujuanTeks(x.t) : namaAkun(x.t.dari || x.t.ke)].filter(Boolean).join(' · ') }),
       el('small', { className: 'sisa-tl', textContent: `Sisa setelah ini ${rp(x.sisa)}` })))
-      : [el('p', {}, el('small', { textContent: 'Belum ada transaksi yang ditandai. Tandai lewat form transaksi atau dari Laporan.' }))]));
+      : (r.awal ? [] : [el('p', {}, el('small', { textContent: 'Belum ada transaksi yang ditandai. Tandai lewat form transaksi atau dari Laporan.' }))])),
+    ...(r.awal ? [el('div', { className: 'kartu tl pinjam' }, el('div', { className: 'atas' }, el('b', { textContent: (b.arah === 'utang' ? 'Pinjaman awal ' : 'Talangan awal ') + rp(r.awal) }), el('small', { textContent: 'di luar catatan' })))] : []));
 }
 
 // ---------- Atur: backup ----------
@@ -1492,7 +1498,7 @@ const urutWaktu = (a, b) => a.tgl.localeCompare(b.tgl) || (a.jam || '').localeCo
 const selCSV = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
 const susunCSV = baris => '﻿' + [KOLOM, ...baris].map(b => b.map(selCSV).join(',')).join('\n');
 const csv = (daftar = data.trx.filter(t => !t.hapus)) => susunCSV([...daftar].sort(urutWaktu).map(t =>
-  [t.tgl, t.jenis, t.nominal, t.dari ? namaAkun(t.dari) : '', t.ke ? namaAkun(t.ke) : '', t.sub ? `${t.kategori} - ${t.sub}` : t.kategori, t.catatan, '', t.id, t.payee || '', t.via || '', t.utang ? namaUtang(t.utang) : '']));
+  [t.tgl, t.jenis, t.nominal, t.dari ? namaAkun(t.dari) : '', t.ke ? namaAkun(t.ke) : '', t.sub ? `${t.kategori} - ${t.sub}` : t.kategori, t.catatan, '', t.id, t.payee || '', t.via || '', t.utang ? namaUtang(t.utang) : '', t.utang ? t.peran || '' : '']));
 const template = () => susunCSV([
   ['11-12-2026', 'keluar', 25000, 'Gopay', '', 'Food', 'kopi (contoh)', '', 'CONTOH'],
   ['11-12-2026', 'masuk', 21168, 'Shopeepay', '', 'Income', 'refund (contoh)', '', 'CONTOH'],
