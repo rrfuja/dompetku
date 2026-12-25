@@ -242,11 +242,11 @@ function gabung(a, b) {
   };
   const baru = (b.setelan?.ubah || 0) > (a.setelan?.ubah || 0) ? b.setelan : a.setelan;
   return { akun: satu(a.akun, b.akun), trx: satu(a.trx, b.trx), kategori: satu(a.kategori, b.kategori),
-    grup: satu(a.grup, b.grup), sub: satu(a.sub, b.sub), payee: satu(a.payee, b.payee), setelan: baru || {}, ingatan: { ...b.ingatan, ...a.ingatan } };
+    grup: satu(a.grup, b.grup), sub: satu(a.sub, b.sub), payee: satu(a.payee, b.payee), utang: satu(a.utang, b.utang), setelan: baru || {}, ingatan: { ...b.ingatan, ...a.ingatan } };
 }
 
 // ---------- CSV ----------
-const KOLOM = ['Tanggal', 'Jenis', 'Nominal', 'Dari', 'Ke', 'Kategori', 'Catatan', 'Biaya Admin', 'ID', 'Payee', 'Via'];
+const KOLOM = ['Tanggal', 'Jenis', 'Nominal', 'Dari', 'Ke', 'Kategori', 'Catatan', 'Biaya Admin', 'ID', 'Payee', 'Via', 'Utang'];
 
 function pecahCSV(teks) {
   teks = teks.replace(/^﻿/, '');
@@ -331,7 +331,7 @@ function bacaCSV(teks, akun) {
   const cari = (...n) => judul.findIndex(x => n.includes(x));
   const k = { tgl: cari('tanggal', 'date'), jenis: cari('jenis', 'type'), nominal: cari('nominal', 'amount'),
     dari: cari('dari', 'from', 'account', 'akun'), ke: cari('ke', 'to'), kat: cari('kategori', 'category'),
-    cat: cari('catatan', 'note'), payee: cari('payee', 'penerima'), via: cari('via'), fee: cari('biaya admin', 'fee'), id: cari('id') };
+    cat: cari('catatan', 'note'), payee: cari('payee', 'penerima'), via: cari('via'), utang: cari('utang'), fee: cari('biaya admin', 'fee'), id: cari('id') };
   const kurang = ['tgl', 'jenis', 'nominal', 'dari'].filter(x => k[x] < 0);
   if (kurang.length) throw new Error('Kolom tidak ditemukan. Samakan judul kolom dengan template.');
   const trx = [], akunBaru = [], gagal = [], hitung = {};
@@ -362,7 +362,7 @@ function bacaCSV(teks, akun) {
     const kunci = [tgl, jenis, nominal, dari, ke, kategori, catatan].join('|').toLowerCase();
     hitung[kunci] = (hitung[kunci] || 0) + 1;
     const id = ambil('id') || `csv-${kunci}-${hitung[kunci]}`;
-    trx.push({ id, ubah: 1, tgl, jenis, nominal, dari: idAkun(dari), ke: idAkun(ke), kategori, sub: jenis === 'transfer' ? '' : sub, catatan, payee: ambil('payee'), ...(jenis === 'transfer' && ambil('via') ? { via: ambil('via') } : {}) });
+    trx.push({ id, ubah: 1, tgl, jenis, nominal, dari: idAkun(dari), ke: idAkun(ke), kategori, sub: jenis === 'transfer' ? '' : sub, catatan, payee: ambil('payee'), ...(ambil('utang') ? { utangNama: ambil('utang') } : {}), ...(jenis === 'transfer' && ambil('via') ? { via: ambil('via') } : {}) });
     const fee = angkaCSV(ambil('fee'));
     if (fee && jenis === 'transfer') trx.push({ id: id + '-fee', ubah: 1, tgl, jenis: 'keluar', nominal: fee,
       dari: idAkun(dari), ke: null, kategori: 'Fee', catatan: 'Biaya transfer' });

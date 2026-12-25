@@ -191,3 +191,19 @@ main{padding-bottom:80px}
 .pegangan{flex:none;width:38px;height:38px;padding:0;background:none;color:var(--redup);font-size:22px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .unit.seret{box-shadow:0 8px 22px #0003;border-radius:14px;position:relative;z-index:3;background:var(--muda)}
 .unit.seret .pegangan{cursor:grabbing;color:var(--utama)}
+
+.buku{display:block;width:100%;text-align:left;font-weight:400;margin-bottom:10px}
+.buku .atas,.tl .atas{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.buku .sisa{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 2px}
+.buku .sisa b{font-size:20px}
+.buku .rel{height:6px;background:var(--muda);border-radius:9px;overflow:hidden;margin:4px 0 6px}
+.buku .rel .batang{height:100%;background:var(--utama)}
+.tl{display:block;width:100%;text-align:left;font-weight:400;margin-bottom:8px;border-left:4px solid var(--utama)}
+.tl.pinjam{border-left-color:#d0503f}
+.tl small{display:block;color:var(--redup)}
+.tl .sisa-tl{margin-top:2px;font-size:11.5px}
+.struk{font-family:'Courier New',monospace;font-size:12.5px;line-height:1.5;background:#fff;color:#222;padding:14px;border-radius:10px;overflow-x:auto;white-space:pre;margin:8px 0}
+.navper{display:flex;align-items:center;gap:8px;margin:8px 0}
+.navper .ketper{flex:1;text-align:center;background:var(--kartu,#fff);border:1px solid var(--garis,#ddd);border-radius:12px;padding:6px 8px;color:inherit;font:inherit}
+.navper .ketper b{display:block}.navper .ketper small{display:block;opacity:.7}
+.navper .mati{opacity:.3;pointer-events:none}
